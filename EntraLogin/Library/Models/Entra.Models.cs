@@ -16,7 +16,7 @@ public class AuthLock {
 /// <summary>Autorizacijos užklausa</summary>
 public class AuthRequest {
 	/// <summary>Autorizacijos identifikavimo numeris</summary>
-	public string State { get; } = Extensions.RandomStr(12);
+	public string State { get; } = Extensions.RandomStr(32);
 	/// <summary>Autorizacijos identifikavimo numeris</summary>
 	public Guid ID { get; } = Guid.NewGuid();
 	/// <summary>Vartotojo IP adresas</summary>
@@ -27,6 +27,12 @@ public class AuthRequest {
 	public DateTime? Timeout { get; set; }
 	/// <summary>Vartotojui buvo prisijungimo paklausimas</summary>
 	public bool Prompt { get; set; }
+	/// <summary>PKCE kodo tikrinimo reikšmė</summary>
+	internal string? CodeVerifier { get; set; }
+	/// <summary>OIDC nonce reikšmė</summary>
+	internal string? Nonce { get; set; }
+	/// <summary>Naršyklės CSRF slapuko reikšmė</summary>
+	internal string? CsrfToken { get; set; }
 }
 
 /// <summary>Autorizacijos formos modelis</summary>
@@ -63,6 +69,8 @@ public class AccessToken {
 	[JsonPropertyName("scope")] public string? Scope { get; set; }
 	/// <summary>Tipas</summary>
 	[JsonPropertyName("token_type")] public string? Type { get; set; }
+	/// <summary>OIDC ID raktas</summary>
+	[JsonPropertyName("id_token")] public string? IdToken { get; set; }
 }
 
 /// <summary>Entra ID Access token response</summary>

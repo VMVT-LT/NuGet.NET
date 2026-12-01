@@ -1,4 +1,4 @@
-﻿namespace Vmvt.EntraLogin.Models;
+namespace Vmvt.EntraLogin.Models;
 
 /// <summary>EntraID prisijungimo konfiguracija</summary>
 public class EntraCfg {
@@ -72,6 +72,10 @@ public class EntraCfgAuth {
 	public string Scope { get; set; } = "User.Read User.Read.All";
 	/// <summary>Autorizacijos atsako laukimas sekundėmis</summary>
 	public int Timeout { get; set; } = 300;
+	/// <summary>Leidžiami Tenant GUID sąrašas naudojant „common“ / „organizations“</summary>
+	public List<string>? AllowedTenants { get; set; }
+	/// <summary>Leisti bet kurio tenanto prisijungimą naudojant „common“ / „organizations“</summary>
+	public bool AllowAnyTenant { get; set; }
 }
 
 /// <summary>Graph duomenų užklausos</summary>

@@ -2,7 +2,8 @@ using Microsoft.AspNetCore.Http;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Vmvt.EntraLogin.Models;
 
@@ -40,10 +41,16 @@ public class EntraAuth {
 	private string GraphUser => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetUser}";
 	private string GraphGroups => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetGroups}";
 	private string AuthCallback => $"{Config.Endpoints.Host}{Config.Endpoints.Callback}";
-	private string AuthRedirect => $"https://{Config.Auth.Host}/{Config.Auth.Tenant}{Config.Auth.UrlAuth}?" +
-			$"client_id={Config.Auth.ClientId}&redirect_uri={AuthCallback}&" +
-			$"response_mode=form_post&response_type=code&scope={Config.Auth.Scope}";
-	private string AuthToken => $"https://{Config.Auth.Host}/{Config.Auth.Tenant}{Config.Auth.UrlToken}";
+	private string AuthToken => $"https://{Config.Auth.Host}/{Uri.EscapeDataString(Config.Auth.Tenant)}{Config.Auth.UrlToken}";
+	private string AuthCsrfCookieName => $"{Config.Session.CookieName}_AUTH";
+
+	private string GetEffectiveScope() {
+		var scopes = (Config.Auth.Scope ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		if (scopes.Length == 0) return "openid";
+		return scopes.Contains("openid", StringComparer.OrdinalIgnoreCase)
+			? string.Join(' ', scopes)
+			: $"openid {string.Join(' ', scopes)}";
+	}
 
 	/// <summary>EntraID Autorizacijos sukūrimas</summary>
 	/// <param name="cfg">Konfigūracijos objektas</param>
@@ -90,9 +97,15 @@ public class EntraAuth {
 	private async Task InitLdap(HttpContext ctx, string? ret) {
 		try {
 			Logout(ctx);
-			var auth = new AuthRequest() { IP = LockIP(ctx), Return = ValidReturn(ret), Timeout = DateTime.UtcNow.AddSeconds(Config.Auth.Timeout) };
+			var auth = new AuthRequest() {
+				IP = LockIP(ctx),
+				Return = ValidReturn(ret),
+				Timeout = DateTime.UtcNow.AddSeconds(Config.Auth.Timeout),
+				CsrfToken = Extensions.RandomStr(32)
+			};
 			LdapList[auth.State] = auth;
 			CleanLdap();
+			SetAuthCsrfCookie(ctx, auth, SameSiteMode.Lax);
 			if (string.IsNullOrEmpty(Config.Endpoints.LdapForm))
 				await ctx.Response.WriteAsync(LdapAuth.LoginForm.Replace("{state}", auth.State).Replace("{post}", Config.Endpoints.LdapPost));
 			else
@@ -113,7 +126,7 @@ public class EntraAuth {
 		try {
 			Logout(ctx);
 			var pr = prompt ?? (ctx.Request.Cookies.ContainsKey(Config.Session.CookieName) ? null : AuthPrompt.Select);
-			ctx.Response.Redirect(GetLoginUrl(ret, pr, LockIP(ctx)));
+			ctx.Response.Redirect(GetLoginUrl(ctx, ret, pr, LockIP(ctx)));
 		}
 		catch (EntraException) { throw; }
 		catch (Exception ex) {
@@ -147,24 +160,42 @@ public class EntraAuth {
 	}
 
 	/// <summary>Sukurti EntraID prisijungimo nuorodą</summary>
+	/// <param name="ctx"></param>
 	/// <param name="ret">Peradresavimo po autorizacijos adresas</param>
 	/// <param name="prompt">Prisijungimo kartojimas</param>
 	/// <param name="ip">Kliento IP</param>
 	/// <returns></returns>
-	private string GetLoginUrl(string? ret = null, AuthPrompt? prompt = null, string? ip = null) {
+	private string GetLoginUrl(HttpContext ctx, string? ret = null, AuthPrompt? prompt = null, string? ip = null) {
+		var codeVerifier = ToBase64Url(RandomNumberGenerator.GetBytes(32));
+		var codeChallenge = ToBase64Url(SHA256.HashData(Encoding.ASCII.GetBytes(codeVerifier)));
+
 		//Sukuriama nauja autorizacija
 		var auth = new AuthRequest() {
 			IP = ip,
 			Timeout = DateTime.UtcNow.AddSeconds(Config.Auth.Timeout),
 			Prompt = prompt?.IsRequested() ?? false,
-			Return = ValidReturn(ret)
+			Return = ValidReturn(ret),
+			CodeVerifier = codeVerifier,
+			Nonce = Extensions.RandomStr(32),
+			CsrfToken = Extensions.RandomStr(32)
 		};
 		//Senų prisijungimų išvalymas
 		CleanAuth();
 		//Pridedamas naujas prisijungimas
 		AuthList[auth.ID] = auth;
+		SetAuthCsrfCookie(ctx, auth, SameSiteMode.None);
+
 		//Prisijungimo nuoroda
-		return $"{AuthRedirect}&state={auth.ID}{prompt?.ToPrompt()}";
+		return $"https://{Config.Auth.Host}/{Uri.EscapeDataString(Config.Auth.Tenant)}{Config.Auth.UrlAuth}?" +
+			$"client_id={Uri.EscapeDataString(Config.Auth.ClientId)}" +
+			$"&redirect_uri={Uri.EscapeDataString(AuthCallback)}" +
+			$"&response_mode=form_post&response_type=code" +
+			$"&scope={Uri.EscapeDataString(GetEffectiveScope())}" +
+			$"&state={auth.ID}" +
+			$"&nonce={Uri.EscapeDataString(auth.Nonce)}" +
+			$"&code_challenge={Uri.EscapeDataString(codeChallenge)}" +
+			$"&code_challenge_method=S256" +
+			$"{prompt?.ToPrompt()}";
 	}
 
 	/// <summary>Autorizacijos procesas</summary>
@@ -194,6 +225,7 @@ public class EntraAuth {
 					throw new EntraException(234, "Entra.Auth", "Baigėsi užklausos prisijungimo laikas", null);
 				if (ip != auth.IP)
 					throw new EntraException(235, "Entra.Auth", "Pasikeitė vartotojo adresas", null);
+				ValidateAuthCsrfCookie(ctx, auth, form.Ldap ? SameSiteMode.Lax : SameSiteMode.None);
 
 
 				var ret = auth.Return;
@@ -206,7 +238,7 @@ public class EntraAuth {
 					await InitLdap(ctx, ret); return;
 				}
 				else if (form.Redirect is not null) {
-					ret = GetLoginUrl(auth.Return, form.Redirect, ip);
+					ret = GetLoginUrl(ctx, auth.Return, form.Redirect, ip);
 				}
 				else if (form.Ldap) {
 					var usr = await Ldap.Login(form.User!, form.Pass!);
@@ -216,7 +248,8 @@ public class EntraAuth {
 				}
 				else {
 					try {
-						var at = await GetLoginToken(form.Code!, ct);
+						var at = await GetLoginToken(form.Code!, auth.CodeVerifier, ct);
+						ValidateIdToken(at.IdToken, auth);
 						var usr = await GetUser(at.AT!, true, ct);
 						if (string.IsNullOrWhiteSpace(usr.Login))
 							throw new EntraException(238, "Entra.Auth", "Nerastas vartotojo prisijungimo vardas", null);
@@ -225,7 +258,7 @@ public class EntraAuth {
 					catch (Exception) {
 						if (auth.Prompt) throw;
 						//Pabandom persiloginti
-						ret = GetLoginUrl(auth.Return, AuthPrompt.Select, ip);
+						ret = GetLoginUrl(ctx, auth.Return, AuthPrompt.Select, ip);
 					}
 				}
 				ctx.Response.Redirect(ret);
@@ -255,21 +288,25 @@ public class EntraAuth {
 	}
 
 
-	/// <summary>Gauti prieigos rakt1</summary>
+	/// <summary>Gauti prieigos raktą</summary>
 	/// <param name="code">Autorizacijos kodas</param>
+	/// <param name="codeVerifier">PKCE kodo tikrinimo reikšmė</param>
 	/// <param name="ct"></param>
 	/// <returns></returns>
-	private async Task<AccessToken> GetLoginToken(string code, CancellationToken ct = default) {
+	private async Task<AccessToken> GetLoginToken(string code, string? codeVerifier, CancellationToken ct = default) {
 		try {
-			using var rsp = await HClient.PostAsync(AuthToken,
-			new FormUrlEncodedContent([
+			List<KeyValuePair<string, string>> formParams = [
 				new("grant_type", "authorization_code"),
-				new("scope", Config.Auth.Scope),
+				new("scope", GetEffectiveScope()),
 				new("redirect_uri", AuthCallback),
 				new("client_id", Config.Auth.ClientId),
-				new("client_secret",  Config.Auth.ClientSecret),
+				new("client_secret", Config.Auth.ClientSecret),
 				new("code", code),
-			]), ct);
+			];
+			if (!string.IsNullOrEmpty(codeVerifier))
+				formParams.Add(new("code_verifier", codeVerifier));
+
+			using var rsp = await HClient.PostAsync(AuthToken, new FormUrlEncodedContent(formParams), ct);
 			var dt = await rsp.Content.ReadFromJsonAsync<AccessTokenResponse>(ct) ??
 				throw new EntraException(241, "Entra.Token", "Prisijungimo klaida (OAuth2)") { Fallback = true };
 			if (dt.Error is not null)
@@ -282,6 +319,98 @@ public class EntraAuth {
 		catch (Exception ex) {
 			throw new EntraException(244, "Entra.Token", "Prisijungimo klaida (OAuth2)", ex) { Fallback = true };
 		}
+	}
+
+	private void SetAuthCsrfCookie(HttpContext ctx, AuthRequest auth, SameSiteMode sameSite) {
+		if (string.IsNullOrEmpty(auth.CsrfToken)) return;
+		ctx.Response.Cookies.Append(AuthCsrfCookieName, auth.CsrfToken, CreateAuthCsrfCookieOptions(sameSite, delete: false));
+	}
+
+	private void ValidateAuthCsrfCookie(HttpContext ctx, AuthRequest auth, SameSiteMode sameSite) {
+		ctx.Request.Cookies.TryGetValue(AuthCsrfCookieName, out var cookieToken);
+		ctx.Response.Cookies.Delete(AuthCsrfCookieName, CreateAuthCsrfCookieOptions(sameSite, delete: true));
+
+		if (string.IsNullOrEmpty(auth.CsrfToken) || string.IsNullOrEmpty(cookieToken))
+			throw new EntraException(240, "Entra.Auth", "Neteisinga prisijungimo būsena (CSRF)", null);
+
+		var expected = Encoding.UTF8.GetBytes(auth.CsrfToken);
+		var actual = Encoding.UTF8.GetBytes(cookieToken);
+		if (!CryptographicOperations.FixedTimeEquals(expected, actual))
+			throw new EntraException(240, "Entra.Auth", "Neteisinga prisijungimo būsena (CSRF)", null);
+	}
+
+	private CookieOptions CreateAuthCsrfCookieOptions(SameSiteMode sameSite, bool delete) => new() {
+		SameSite = sameSite,
+		HttpOnly = true,
+		Secure = true,
+		Path = Config.Endpoints.Base,
+		IsEssential = true,
+		MaxAge = delete ? null : TimeSpan.FromSeconds(Config.Auth.Timeout)
+	};
+
+	private void ValidateIdToken(string? idToken, AuthRequest auth) {
+		var requireTenantCheck = IsMultiTenantAlias(Config.Auth.Tenant) && !Config.Auth.AllowAnyTenant;
+		if (string.IsNullOrWhiteSpace(idToken)) {
+			if (requireTenantCheck)
+				throw new EntraException(245, "Entra.Token", "Trūksta ID rakto tenanto patikrinimui", null);
+			return;
+		}
+
+		var parts = idToken.Split('.');
+		if (parts.Length != 3)
+			throw new EntraException(246, "Entra.Token", "Neteisingas ID rakto formatas", null);
+
+		using var doc = JsonDocument.Parse(FromBase64Url(parts[1]));
+		var payload = doc.RootElement;
+
+		var audValid = payload.TryGetProperty("aud", out var audProp) && (
+			(audProp.ValueKind == JsonValueKind.String && string.Equals(audProp.GetString(), Config.Auth.ClientId, StringComparison.Ordinal)) ||
+			(audProp.ValueKind == JsonValueKind.Array && audProp.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && string.Equals(x.GetString(), Config.Auth.ClientId, StringComparison.Ordinal)))
+		);
+		if (!audValid)
+			throw new EntraException(247, "Entra.Token", "Neteisingas ID rakto gavėjas (aud)", null);
+
+		if (!payload.TryGetProperty("exp", out var expProp) || !expProp.TryGetInt64(out var exp) ||
+			exp + 60 < DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+			throw new EntraException(248, "Entra.Token", "Baigėsi ID rakto galiojimo laikas", null);
+
+		if (!string.IsNullOrEmpty(auth.Nonce)) {
+			var nonce = payload.TryGetProperty("nonce", out var nonceProp) && nonceProp.ValueKind == JsonValueKind.String
+				? nonceProp.GetString()
+				: null;
+			if (string.IsNullOrEmpty(nonce) || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(nonce), Encoding.UTF8.GetBytes(auth.Nonce)))
+				throw new EntraException(249, "Entra.Token", "Neteisingas ID rakto nonce", null);
+		}
+
+		var iss = payload.TryGetProperty("iss", out var issProp) && issProp.ValueKind == JsonValueKind.String ? issProp.GetString() : null;
+		if (!Uri.TryCreate(iss, UriKind.Absolute, out var issUri) || issUri.Scheme != Uri.UriSchemeHttps)
+			throw new EntraException(250, "Entra.Token", "Neteisingas ID rakto leidėjas (iss)", null);
+
+		var tid = payload.TryGetProperty("tid", out var tidProp) && tidProp.ValueKind == JsonValueKind.String ? tidProp.GetString() : null;
+		if (Guid.TryParse(Config.Auth.Tenant, out var expectedTid)) {
+			if (!Guid.TryParse(tid, out var actualTid) || actualTid != expectedTid)
+				throw new EntraException(245, "Entra.Token", "Neteisingas vartotojo tenantas (tid)", null);
+		}
+		else if (requireTenantCheck) {
+			if (string.IsNullOrEmpty(tid) || Config.Auth.AllowedTenants is not { Count: > 0 } ||
+				!Config.Auth.AllowedTenants.Any(t => string.Equals(t, tid, StringComparison.OrdinalIgnoreCase)))
+				throw new EntraException(245, "Entra.Token", "Neleidžiamas vartotojo tenantas (tid)", null);
+		}
+	}
+
+	private static bool IsMultiTenantAlias(string? tenant) =>
+		string.Equals(tenant, "common", StringComparison.OrdinalIgnoreCase) ||
+		string.Equals(tenant, "organizations", StringComparison.OrdinalIgnoreCase) ||
+		string.Equals(tenant, "consumers", StringComparison.OrdinalIgnoreCase);
+
+	private static string ToBase64Url(byte[] bytes) =>
+		Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+	private static byte[] FromBase64Url(string value) {
+		var padded = value.Replace('-', '+').Replace('_', '/');
+		var mod = padded.Length % 4;
+		if (mod > 0) padded = padded.PadRight(padded.Length + (4 - mod), '=');
+		return Convert.FromBase64String(padded);
 	}
 
 
@@ -405,7 +534,7 @@ public class EntraAuth {
 		if (!SessionList.TryGetValue(ssid, out ret)) {
 			// Išorinis sesijos iniciavimas
 			if (Config.RestoreHandler is not null) ret = Config.RestoreHandler(ssid).Result;
-			if (ret is not null) { ret.Session.Provider = "Restore"; SessionList[ret.SSID] = ret; } 
+			if (ret is not null) { ret.Session.Provider = "Restore"; SessionList[ret.SSID] = ret; }
 			else return SetNoSession(ctx);
 		}
 
@@ -424,7 +553,9 @@ public class EntraAuth {
 	private bool KillSession(HttpContext ctx, UserSession sess, string message) {
 		SessionList.TryRemove(sess.SSID, out _);
 		ctx.Response.Cookies.Delete(Config.Session.CookieName, new CookieOptions {
-			Path = Config.Endpoints.Base, HttpOnly = true, Secure = true,
+			Path = Config.Endpoints.Base,
+			HttpOnly = true,
+			Secure = true,
 			SameSite = Config.Debug ? SameSiteMode.None : SameSiteMode.Strict
 		});
 
