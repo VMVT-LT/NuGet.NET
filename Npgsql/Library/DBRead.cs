@@ -181,7 +181,8 @@ public class DBRead : IDisposable {
 			if (disposing) {
 				try {
 					Cmd.Dispose();
-				} catch (Exception ex) { if (Db.Debug) Console.WriteLine($"[SQLError{Db.DebugIncr}] Dispose - {ex.Message}\n{ex.StackTrace}"); }
+				}
+				catch (Exception ex) { if (Db.Debug) Console.WriteLine($"[SQLError{Db.DebugIncr}] Dispose - {ex.Message}\n{ex.StackTrace}"); }
 			}
 			IsDisposed = true;
 		}

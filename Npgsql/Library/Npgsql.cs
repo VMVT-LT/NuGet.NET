@@ -50,7 +50,8 @@ public class DB {
 		var now = DateTime.UtcNow;
 		if (Counts.TryGetValue(qry, out var cnt) && cnt.tmo > now) return cnt.num;
 
-		if (Counts.Count > 5000) { Counts.Clear(); } else if (CountClean < now) {
+		if (Counts.Count > 5000) { Counts.Clear(); }
+		else if (CountClean < now) {
 			CountClean = now.AddSeconds(CountReset * 2);
 			foreach (var i in Counts) {
 				if (i.Value.tmo < now) Counts.TryRemove(i.Key, out _);

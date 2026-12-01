@@ -183,7 +183,8 @@ public static partial class Extensions {
 		if (rte.Before is not null || rte.After is not null) {
 			rhb.AddEndpointFilter(async (ivc, next) => {
 				if (rte.Before is not null) {
-					try { if (!await rte.Before(ivc.HttpContext)) return Results.Empty; } catch (Exception ex) {
+					try { if (!await rte.Before(ivc.HttpContext)) return Results.Empty; }
+					catch (Exception ex) {
 						Console.WriteLine($"{ex.Message}\n{ex.StackTrace}");
 						throw new InvalidOperationException("Fatal configuration error detected in endpoint before filter.");
 					}

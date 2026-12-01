@@ -144,8 +144,15 @@ public class RouteParam(string name) {
 	/// <summary></summary>
 	/// <returns></returns>
 	public OpenApiParameter GetParam() => new() {
-		Name = Name, In = (ParameterLocation)Location, Description = Description, Required = Required, Deprecated= Deprecated, Schema = new OpenApiSchema() {
-			Type = Type.ToString().ToLower(), Format = string.IsNullOrEmpty(Format) ? null : Format, Default = string.IsNullOrEmpty(Default) ? null : new OpenApiString(Default)
+		Name = Name,
+		In = (ParameterLocation)Location,
+		Description = Description,
+		Required = Required,
+		Deprecated = Deprecated,
+		Schema = new OpenApiSchema() {
+			Type = Type.ToString().ToLower(),
+			Format = string.IsNullOrEmpty(Format) ? null : Format,
+			Default = string.IsNullOrEmpty(Default) ? null : new OpenApiString(Default)
 		}
 	};
 #endif

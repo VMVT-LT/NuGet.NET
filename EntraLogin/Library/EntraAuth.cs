@@ -82,7 +82,9 @@ public class EntraAuth {
 				InitLdap(ctx, ret).Wait();
 			else
 				InitEntra(ctx, ret, prompt);
-		} catch (EntraException ex) { HandleError(ctx, ex); } catch (Exception ex) {
+		}
+		catch (EntraException ex) { HandleError(ctx, ex); }
+		catch (Exception ex) {
 			HandleError(ctx, new EntraException(221, "Init", "Prisijungimo iniciavimo klaida", ex) { Fallback = true });
 		}
 	}
@@ -101,7 +103,9 @@ public class EntraAuth {
 				await ctx.Response.WriteAsync(LdapAuth.LoginForm.Replace("{state}", auth.State).Replace("{post}", Config.Endpoints.LdapPost));
 			else
 				ctx.Response.Redirect(Config.Endpoints.LdapForm.AddQueryParam("state", auth.State));
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(222, "Init.Ldap", "Prisijungimo iniciavimo klaida", ex) { Fallback = true };
 		}
 	}
@@ -116,7 +120,9 @@ public class EntraAuth {
 			Logout(ctx);
 			var pr = prompt ?? (ctx.Request.Cookies.ContainsKey(Config.Session.CookieName) ? null : AuthPrompt.Select);
 			ctx.Response.Redirect(GetLoginUrl(ret, pr, LockIP(ctx)));
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(223, "Init.Entra", "Prisijungimo iniciavimo klaida", ex) { Fallback = true };
 		}
 	}
@@ -141,8 +147,10 @@ public class EntraAuth {
 	private string GetLoginUrl(string? ret = null, AuthPrompt? prompt = null, string? ip = null) {
 		//Sukuriama nauja autorizacija
 		var auth = new AuthRequest() {
-			IP = ip, Timeout = DateTime.UtcNow.AddSeconds(Config.Auth.Timeout),
-			Prompt = prompt?.IsRequested() ?? false, Return = ValidReturn(ret)
+			IP = ip,
+			Timeout = DateTime.UtcNow.AddSeconds(Config.Auth.Timeout),
+			Prompt = prompt?.IsRequested() ?? false,
+			Return = ValidReturn(ret)
 		};
 		//Senų prisijungimų išvalymas
 		CleanAuth();
@@ -209,17 +217,21 @@ public class EntraAuth {
 						if (string.IsNullOrWhiteSpace(usr.Login))
 							throw new EntraException(238, "Entra.Auth", "Nerastas vartotojo prisijungimo vardas", null);
 						AddCookie(ctx, usr.ToSession(Config));
-					} catch (Exception) {
+					}
+					catch (Exception) {
 						if (auth.Prompt) throw;
 						//Pabandom persiloginti
 						ret = GetLoginUrl(auth.Return, AuthPrompt.Select, ip);
 					}
 				}
 				ctx.Response.Redirect(ret);
-			} catch (EntraException) { throw; } catch (Exception ex) {
+			}
+			catch (EntraException) { throw; }
+			catch (Exception ex) {
 				throw new EntraException(239, "Entra.Auth", "Neteisingai suformuotas atsakymas", ex);
 			}
-		} catch (EntraException ex) { HandleError(ctx, ex); }
+		}
+		catch (EntraException ex) { HandleError(ctx, ex); }
 	}
 
 	/// <summary>Atsijungti nuo sistemos</summary>
@@ -261,7 +273,9 @@ public class EntraAuth {
 			if (string.IsNullOrWhiteSpace(dt?.AT))
 				throw new EntraException(243, "Entra.Token", "Nerastas prisijungimo raktas", dt);
 			return dt;
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(244, "Entra.Token", "Prisijungimo klaida (OAuth2)", ex) { Fallback = true };
 		}
 	}
@@ -274,7 +288,8 @@ public class EntraAuth {
 			req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", at);
 			using var rsp = await HClient.SendAsync(req, ct);
 			return await rsp.Content.ReadFromJsonAsync<T>(ct);
-		} catch (Exception ex) {
+		}
+		catch (Exception ex) {
 			throw new EntraException(251, "Graph.Get", "MS Graph klaida", ex) { Fallback = true };
 		}
 	}
@@ -287,7 +302,9 @@ public class EntraAuth {
 				throw new EntraException(253, "Graph.User", ret.Error.Message ?? "Klaida", ret.Error);
 			if (groups) ret.Groups = await GetGroups(at, null, ct);
 			return ret;
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(254, "Graph.User", ex.Message, ex);
 		}
 	}
@@ -303,7 +320,9 @@ public class EntraAuth {
 
 			if (!string.IsNullOrEmpty(ret.NextUrl)) ret.Data.AddRange(await GetGroups(at, ret.NextUrl, ct) ?? []);
 			return ret.Data;
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(258, "Graph.Groups", ex.Message, ex);
 		}
 	}
@@ -324,7 +343,7 @@ public class EntraAuth {
 							throw new EntraException(261, "Entra.Lock", "Pakartotiniai prisijungimai", itm);
 			}
 		}
-		else 
+		else
 			throw new EntraException(262, "Entra.Lock", "Nerastas IP adresas");
 		return ip;
 	}
@@ -385,13 +404,18 @@ public class EntraAuth {
 					if (Config.SessionHandler is not null) {
 						await Config.SessionHandler(SessionLogType.Remove, sess);
 					}
-				} catch (Exception ex) {
+				}
+				catch (Exception ex) {
 					Console.WriteLine($"Background Session Removal Error: {ex.Message}");
 				}
 			});
 			var ret = new UserSession() {
-				User = sess.User, Manager = sess.Manager, Groups = sess.Groups, Roles = sess.Roles,
-				Data = sess.Data, SSID = Extensions.RandomStr(Config.Session.KeyLength),
+				User = sess.User,
+				Manager = sess.Manager,
+				Groups = sess.Groups,
+				Roles = sess.Roles,
+				Data = sess.Data,
+				SSID = Extensions.RandomStr(Config.Session.KeyLength),
 				Session = new() {
 					Extended = sess.Session.Extended + 1,
 					Provider = sess.Session.Provider,
@@ -401,7 +425,9 @@ public class EntraAuth {
 			};
 			AddCookie(ctx, ret);
 			return ret;
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(265, "Entra.Session", "Nepavyko pratęsti sesijos", ex);
 		}
 	}
@@ -419,7 +445,8 @@ public class EntraAuth {
 								await Config.SessionHandler(SessionLogType.Expire, sess.Value);
 						}
 					}
-				} catch (Exception ex) {
+				}
+				catch (Exception ex) {
 					Console.WriteLine($"Background Session Cleanup Error: {ex.Message}");
 				}
 			});
@@ -431,7 +458,8 @@ public class EntraAuth {
 			ctx.Items["User"] = SessionList[sess.SSID] = sess;
 			ctx.Response.Cookies.Append(Config.Session.CookieName, sess.SSID, new CookieOptions() {
 				SameSite = Config.Debug ? SameSiteMode.None : SameSiteMode.Strict,
-				HttpOnly = true, Secure = true,
+				HttpOnly = true,
+				Secure = true,
 				Path = Config.Endpoints.Base,
 				IsEssential = true,
 				Expires = DateTime.UtcNow.AddSeconds(Config.Session.Keep)
@@ -442,11 +470,14 @@ public class EntraAuth {
 			if (Config.SessionHandler is not null)
 				try {
 					Config.SessionHandler(sess.Session.Extended > 0 ? SessionLogType.Extend : SessionLogType.Login, sess).Wait();
-				} catch (Exception ex) {
+				}
+				catch (Exception ex) {
 					throw new EntraException(266, "Entra.Session", "Nepavyko inicijuoti sesijos", ex);
 				}
 			CleanSessions();
-		} catch (EntraException) { throw; } catch (Exception ex) {
+		}
+		catch (EntraException) { throw; }
+		catch (Exception ex) {
 			throw new EntraException(267, "Entra.Session", "Nepavyko inicijuoti sesijos", ex);
 		}
 	}

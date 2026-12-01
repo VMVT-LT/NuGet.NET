@@ -32,7 +32,8 @@ public class RouteApi {
 	/// <summary>Add available routes</summary>
 	public RouteApi(string nameSpace = RouteNamespace) {
 		foreach (string file in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, $"{nameSpace}.*.dll"))
-			try { Assembly.LoadFrom(file); } catch (Exception ex) {
+			try { Assembly.LoadFrom(file); }
+			catch (Exception ex) {
 				Console.WriteLine($"Error loading assembly {Path.GetFileName(file)}: {ex.Message}");
 			}
 

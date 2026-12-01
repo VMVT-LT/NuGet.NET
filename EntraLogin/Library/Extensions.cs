@@ -193,15 +193,28 @@ public static class GraphExtensions {
 	/// <param name="usr">Graph vartotojo objektas</param>
 	/// <returns></returns>
 	public static UserDetails GetUser(this GraphUser usr) => new() {
-		ID = usr.ID, Login = usr.Login, DisplayName = usr.DisplayName, FirstName = usr.FirstName, LastName = usr.LastName, JobTitle = usr.JobTitle,
-		Department = usr.Department, Office = usr.Office, Email = usr.Email, LoginAD = usr.LoginAD, Mobile = usr.Mobile, Phone = usr.Phone
+		ID = usr.ID,
+		Login = usr.Login,
+		DisplayName = usr.DisplayName,
+		FirstName = usr.FirstName,
+		LastName = usr.LastName,
+		JobTitle = usr.JobTitle,
+		Department = usr.Department,
+		Office = usr.Office,
+		Email = usr.Email,
+		LoginAD = usr.LoginAD,
+		Mobile = usr.Mobile,
+		Phone = usr.Phone
 	};
 
 	/// <summary>Gauti Graph vartotojo vadovą</summary>
 	/// <param name="usr">Graph vartotojo objektas</param>
 	/// <returns></returns>
 	public static UserBase? GetManager(this GraphUser usr) => usr.Manager is null ? null : new() {
-		Login = usr.Manager.Login, Department = usr.Manager.Department, DisplayName = usr.Manager.DisplayName, JobTitle = usr.Manager.JobTitle
+		Login = usr.Manager.Login,
+		Department = usr.Manager.Department,
+		DisplayName = usr.Manager.DisplayName,
+		JobTitle = usr.Manager.JobTitle
 	};
 
 
@@ -211,7 +224,8 @@ public static class GraphExtensions {
 	/// <returns></returns>
 	public static UserSession ToSession(this GraphUser usr, EntraCfg cfg) {
 		var ret = new UserSession() {
-			User = usr.GetUser(), Manager = usr.GetManager(),
+			User = usr.GetUser(),
+			Manager = usr.GetManager(),
 			SSID = Extensions.RandomStr(cfg.Session.KeyLength),
 			Session = new Session() {
 				Expire = DateTime.UtcNow.AddSeconds(cfg.Session.Expire),
@@ -242,15 +256,27 @@ public static class LdapExtensions {
 	/// <param name="usr">Ldap vartotojo objektas</param>
 	/// <returns></returns>
 	public static UserDetails GetUser(this LdapUser usr) => new() {
-		Login = usr.Login, DisplayName = usr.DisplayName, FirstName = usr.FirstName, LastName = usr.LastName, JobTitle = usr.JobTitle,
-		Department = usr.Department, Office = usr.Office, Email = usr.Email, LoginAD = usr.LoginAD, Mobile = usr.Mobile, Phone = usr.Phone
+		Login = usr.Login,
+		DisplayName = usr.DisplayName,
+		FirstName = usr.FirstName,
+		LastName = usr.LastName,
+		JobTitle = usr.JobTitle,
+		Department = usr.Department,
+		Office = usr.Office,
+		Email = usr.Email,
+		LoginAD = usr.LoginAD,
+		Mobile = usr.Mobile,
+		Phone = usr.Phone
 	};
 
 	/// <summary>Gauti Ldap vartotojo vadovą</summary>
 	/// <param name="usr">Ldap vartotojo objektas</param>
 	/// <returns></returns>
 	public static UserBase? GetManager(this LdapUser usr) => usr.Manager is null ? null : new() {
-		Login = usr.Manager.Login, Department = usr.Manager.Department, DisplayName = usr.Manager.DisplayName, JobTitle = usr.Manager.JobTitle
+		Login = usr.Manager.Login,
+		Department = usr.Manager.Department,
+		DisplayName = usr.Manager.DisplayName,
+		JobTitle = usr.Manager.JobTitle
 	};
 
 	/// <summary>Vartotojo EntraID sesijos inicijavimas</summary>
@@ -259,7 +285,8 @@ public static class LdapExtensions {
 	/// <returns></returns>
 	public static UserSession ToSession(this LdapUser usr, EntraCfg cfg) {
 		var ret = new UserSession() {
-			User = usr.GetUser(), Manager = usr.GetManager(),
+			User = usr.GetUser(),
+			Manager = usr.GetManager(),
 			SSID = Extensions.RandomStr(cfg.Session.KeyLength),
 			Session = new Session() {
 				Expire = DateTime.UtcNow.AddSeconds(cfg.Session.Expire),
