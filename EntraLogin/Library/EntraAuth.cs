@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -25,23 +25,17 @@ public class EntraAuth {
 	/// <param name="rem">pašalinti klaidą</param>
 	/// <returns></returns>
 	public EntraException? GetError(Guid _ref, bool rem = true) {
-		var dt = DateTime.UtcNow.AddSeconds(-Config.Session.CleanErrors);
-		foreach (var i in Errors) if (i.Value.Date < dt) Errors.TryRemove(i.Key, out _);
-		if (rem) return Errors.TryRemove(_ref, out var err) ? err : null;
-		else return Errors.TryGetValue(_ref, out var err) ? err : null;
+		CleanErrors(Errors.Count >= MaxPendingEntries);
+		var found = rem ? Errors.TryRemove(_ref, out var err) : Errors.TryGetValue(_ref, out err);
+		return found ? err : null;
 	}
 
 
-	private DateTime NextLockClean { get; set; } = DateTime.UtcNow;
 	private ConcurrentDictionary<string, AuthLock> LockList { get; set; } = new();
-	private DateTime NextAuthClean { get; set; } = DateTime.UtcNow;
 	private ConcurrentDictionary<Guid, AuthRequest> AuthList { get; set; } = new();
-	private DateTime NextLdapClean { get; set; } = DateTime.UtcNow;
 	private ConcurrentDictionary<string, AuthRequest> LdapList { get; set; } = new();
 	private DateTime NextSessionClean { get; set; } = DateTime.UtcNow;
 	private ConcurrentDictionary<string, UserSession> SessionList { get; set; } = new();
-
-
 
 	private string GraphUser => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetUser}";
 	private string GraphGroups => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetGroups}";
@@ -129,12 +123,25 @@ public class EntraAuth {
 
 	private void HandleError(HttpContext ctx, EntraException err) {
 		//TODO: Count fallback and move to "Ldap"
-		Errors[err.Ref] = err;
-		if (Config.ErrorHandler is not null) { ctx.GetAuth(out var usr); err.Session = usr; Config.ErrorHandler(err).Wait(); }
+		CleanErrors(Errors.Count >= MaxPendingEntries);
+		if (Errors.Count < MaxPendingEntries) Errors[err.Ref] = err;
+
+		if (Config.ErrorHandler is not null) {
+			try {
+				if (ctx.GetAuth(out var usr)) err.Session = usr;
+			}
+			catch { /* Avoid double-faulting if StrictIP/StrictUA throws in GetAuth */ }
+			Config.ErrorHandler(err).Wait();
+		}
 		else {
-			if (err.DataObject is Exception ex) err.DataObject = new { ex.Message, ex.StackTrace, ex.Source };
-			try { err.DataObject = JsonSerializer.Serialize(err.DataObject); } catch (Exception) { err.DataObject = null; }
-			Console.WriteLine($"Error: {err.Source} ({err.Code}) - {err.Message}{(err.DataObject is not null ? "\n" + err.DataObject : "")}");
+			string? serialized = null;
+			if (Config.Debug && err.DataObject is not null) {
+				var safeData = err.DataObject is Exception ex
+					? new { ex.Message, ex.StackTrace, ex.Source }
+					: err.DataObject;
+				try { serialized = JsonSerializer.Serialize(safeData); } catch { serialized = null; }
+			}
+			Console.WriteLine($"Error: {err.Source} ({err.Code}) - {err.Message}{(serialized is not null ? "\n" + serialized : "")}");
 		}
 		ctx.Response.Redirect($"{Config.Endpoints.Error}{err.Ref}");
 	}
@@ -159,9 +166,6 @@ public class EntraAuth {
 		//Prisijungimo nuoroda
 		return $"{AuthRedirect}&state={auth.ID}{prompt?.ToPrompt()}";
 	}
-
-	private void CleanAuth() { var now = DateTime.UtcNow; if (NextAuthClean < now) { NextAuthClean = now.AddSeconds(Config.Lock.CleanInterval); foreach (var i in AuthList) if (i.Value.Timeout < now) AuthList.TryRemove(i.Key, out _); } }
-	private void CleanLdap() { var now = DateTime.UtcNow; if (NextLdapClean < now) { NextLdapClean = now.AddSeconds(Config.Lock.CleanInterval); foreach (var i in LdapList) if (i.Value.Timeout < now) LdapList.TryRemove(i.Key, out _); } }
 
 	/// <summary>Autorizacijos procesas</summary>
 	/// <param name="ctx">Vartotojo užklausa su formos parametrais</param>
@@ -327,28 +331,61 @@ public class EntraAuth {
 		}
 	}
 
-	private string LockIP(HttpContext ctx) {
-		var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "0.0.0.0";
-		if (!string.IsNullOrEmpty(ip)) {
-			if (!LockList.TryGetValue(ip, out var lck)) { lck = new(); LockList.TryAdd(ip, lck); }
-			lock (lck) { lck.LastLock = DateTime.UtcNow; lck.Count++; var dly = Config.Lock.Delay; if (dly > 0) Thread.Sleep(dly); }
-			if (NextLockClean < DateTime.UtcNow) {
-				NextLockClean = DateTime.UtcNow.AddSeconds(Config.Lock.CleanInterval);
-				var cleanint = DateTime.UtcNow.AddSeconds(Config.Lock.CleanDelay);
-				var clean = new List<string>();
-				foreach (var i in LockList) if (i.Value.LastLock < cleanint) clean.Add(i.Key);
-				if (clean.Count > 0)
-					foreach (var i in clean)
-						if (LockList.TryRemove(i, out var itm) && itm.Count >= Config.Lock.Report)
-							throw new EntraException(261, "Entra.Lock", "Pakartotiniai prisijungimai", itm);
-			}
-		}
-		else
-			throw new EntraException(262, "Entra.Lock", "Nerastas IP adresas");
-		return ip;
+
+
+	private long _nextLockCleanTicks = DateTime.UtcNow.Ticks;
+	private long _nextAuthCleanTicks = DateTime.UtcNow.Ticks;
+	private long _nextLdapCleanTicks = DateTime.UtcNow.Ticks;
+	private long _nextErrorCleanTicks = DateTime.UtcNow.Ticks;
+	private const int MaxPendingEntries = 10_000;
+	private static bool TryAcquireCleanSlot(ref long nextCleanTicks, int intervalSeconds) {
+		var nowTicks = DateTime.UtcNow.Ticks;
+		var prevTicks = Interlocked.Read(ref nextCleanTicks);
+		if (nowTicks < prevTicks) return false;
+		var nextTicks = DateTime.UtcNow.AddSeconds(intervalSeconds).Ticks;
+		return Interlocked.CompareExchange(ref nextCleanTicks, nextTicks, prevTicks) == prevTicks;
+	}
+	private void CleanErrors(bool force = false) {
+		if (!force && !TryAcquireCleanSlot(ref _nextErrorCleanTicks, Config.Lock.CleanInterval)) return;
+		var dt = DateTime.UtcNow.AddSeconds(-Config.Session.CleanErrors);
+		foreach (var i in Errors) if (i.Value.Date < dt) Errors.TryRemove(i.Key, out _);
+	}
+	private void CleanAuth(bool force = false) {
+		if (!force && !TryAcquireCleanSlot(ref _nextAuthCleanTicks, Config.Lock.CleanInterval)) return;
+		var now = DateTime.UtcNow;
+		foreach (var i in AuthList) if (i.Value.Timeout < now) AuthList.TryRemove(i.Key, out _);
+	}
+	private void CleanLdap(bool force = false) {
+		if (!force && !TryAcquireCleanSlot(ref _nextLdapCleanTicks, Config.Lock.CleanInterval)) return;
+		var now = DateTime.UtcNow;
+		foreach (var i in LdapList) if (i.Value.Timeout < now) LdapList.TryRemove(i.Key, out _);
+	}
+	private void CleanLocks(bool force, DateTime cutoff) {
+		if (!force && !TryAcquireCleanSlot(ref _nextLockCleanTicks, Config.Lock.CleanInterval)) return;
+		foreach (var i in LockList) if (i.Value.LastLock < cutoff) LockList.TryRemove(i.Key, out _);
 	}
 
+	private string LockIP(HttpContext ctx) {
+		var ip = ctx.Connection.RemoteIpAddress?.ToString();
+		if (string.IsNullOrEmpty(ip)) throw new EntraException(262, "Entra.Lock", "Nerastas IP adresas");
 
+		var now = DateTime.UtcNow;
+		var windowStart = now.AddSeconds(-Config.Lock.CleanDelay);
+
+		CleanLocks(LockList.Count >= MaxPendingEntries, windowStart);
+
+		var lck = LockList.GetOrAdd(ip, _ => new AuthLock { Start = now, LastLock = now });
+		long count;
+		lock (lck) {
+			if (lck.LastLock < windowStart) { lck.Start = now; lck.Count = 0; }
+			lck.LastLock = now; count = ++lck.Count;
+		}
+
+		if (Config.Lock.Report > 0 && count > Config.Lock.Report)
+			throw new EntraException(261, "Entra.Lock", "Pakartotiniai prisijungimai", new { IP = ip, Count = count });
+
+		return ip;
+	}
 
 
 	/// <summary>Vartotojo autorizacijos validavimas</summary>
@@ -368,12 +405,12 @@ public class EntraAuth {
 		if (!SessionList.TryGetValue(ssid, out ret)) {
 			// Išorinis sesijos iniciavimas
 			if (Config.RestoreHandler is not null) ret = Config.RestoreHandler(ssid).Result;
-			if (ret is not null) { ret.Session.Provider = "Restore"; SessionList[ret.SSID] = ret; }
+			if (ret is not null) { ret.Session.Provider = "Restore"; SessionList[ret.SSID] = ret; } 
 			else return SetNoSession(ctx);
 		}
 
-		if (Config.Session.StrictIP && ret.Session.UserIP != ctx.Connection.RemoteIpAddress?.ToString()) KillSession(ret, "Pasikeitė IP");
-		if (Config.Session.StrictUA && ret.Session.UserAgent != ctx.Request.Headers.UserAgent.ToString()) KillSession(ret, "Pasikeitė naršyklė");
+		if (Config.Session.StrictIP && ret.Session.UserIP != ctx.Connection.RemoteIpAddress?.ToString()) return KillSession(ctx, ret, "Pasikeitė IP");
+		if (Config.Session.StrictUA && ret.Session.UserAgent != ctx.Request.Headers.UserAgent.ToString()) return KillSession(ctx, ret, "Pasikeitė naršyklė");
 
 		if (ret.Session.Expire < DateTime.UtcNow) { CleanSessions(true); return SetNoSession(ctx); }
 		if (ret.Session.Extend < DateTime.UtcNow) ret = ExtendSession(ctx, ret);
@@ -384,16 +421,37 @@ public class EntraAuth {
 	private static bool NoSession(HttpContext ctx) => ctx.Items["NoSession"] is true;
 
 
-	private void KillSession(UserSession sess, string message) {
+	private bool KillSession(HttpContext ctx, UserSession sess, string message) {
 		SessionList.TryRemove(sess.SSID, out _);
-		if (Config.SessionHandler is not null) Config.SessionHandler(SessionLogType.Remove, sess).Wait();
-		throw new EntraException(263, "Entra.Block", message);
+		ctx.Response.Cookies.Delete(Config.Session.CookieName, new CookieOptions {
+			Path = Config.Endpoints.Base, HttpOnly = true, Secure = true,
+			SameSite = Config.Debug ? SameSiteMode.None : SameSiteMode.Strict
+		});
+
+		if (Config.SessionHandler is not null) {
+			try { Config.SessionHandler(SessionLogType.Remove, sess).Wait(); }
+			catch { /* Avoid crashing auth check on log failure */ }
+		}
+
+		if (Config.ErrorHandler is not null) {
+			try {
+				Config.ErrorHandler(new EntraException(263, "Entra.Block", message) { Session = sess }).Wait();
+			}
+			catch { /* Avoid crashing auth check on error hook failure */ }
+		}
+		return SetNoSession(ctx);
 	}
 
-	private string ValidReturn(string? ret, string? _default = null) => (!string.IsNullOrWhiteSpace(ret) && ret.Length > 0 && ret[0] == '/') ? ret : (_default ?? Config.Endpoints.Return);
+	private string ValidReturn(string? ret, string? _default = null) =>
+		IsLocalPath(ret) ? ret! : (_default ?? Config.Endpoints.Return);
 
-
-
+	private static bool IsLocalPath(string? url) {
+		if (string.IsNullOrEmpty(url)) return false;
+		foreach (var ch in url) { if (char.IsControl(ch)) return false; }
+		if (url[0] != '/') return false;
+		if (url.Length > 1 && (url[1] == '/' || url[1] == '\\')) return false;
+		return Uri.TryCreate(url, UriKind.Relative, out _);
+	}
 
 	private UserSession ExtendSession(HttpContext ctx, UserSession sess) {
 		try {
