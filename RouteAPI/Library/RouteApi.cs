@@ -21,7 +21,7 @@ public class RouteApi {
 
 	/// <summary></summary>
 	/// <param name="route">Maršrutai</param>
-	public RouteApi(params RouteDefinition[] route) { 
+	public RouteApi(params RouteDefinition[] route) {
 		Endpoints.AddRange(route);
 	}
 
@@ -32,8 +32,7 @@ public class RouteApi {
 	/// <summary>Add available routes</summary>
 	public RouteApi(string nameSpace = RouteNamespace) {
 		foreach (string file in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, $"{nameSpace}.*.dll"))
-			try { Assembly.LoadFrom(file); }
-			catch (Exception ex) {
+			try { Assembly.LoadFrom(file); } catch (Exception ex) {
 				Console.WriteLine($"Error loading assembly {Path.GetFileName(file)}: {ex.Message}");
 			}
 
@@ -96,7 +95,7 @@ public class RouteApi {
 
 		builder.Services.AddSwagger(Endpoints);
 
-		builder.Services.ConfigureHttpJsonOptions(a => (JsonOpts?? NewJsonOpts()).CopyTo(a.SerializerOptions));
+		builder.Services.ConfigureHttpJsonOptions(a => (JsonOpts ?? NewJsonOpts()).CopyTo(a.SerializerOptions));
 
 		if (build is not null) build(builder);
 
@@ -113,7 +112,7 @@ public class RouteApi {
 			});
 		}
 
-		var app = builder.Build(); 
+		var app = builder.Build();
 		app.UseForwardedHeaders();
 		app.UseExceptionHandler(exh => exh.Run(HandleError));
 		app.UseRouteEndpoints(Endpoints);
@@ -124,7 +123,7 @@ public class RouteApi {
 
 			if (StatusHandler is not null && code is < 200 or >= 300) {
 				var err = ctx.GetError();
-				if (err is null && code is >=300 and < 400) return;
+				if (err is null && code is >= 300 and < 400) return;
 				else if (ctx.IsJson()) {
 					if (!ctx.Response.HasStarted) {
 						if (err is not null) await ctx.Response.WriteAsJsonAsync(err);

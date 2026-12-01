@@ -48,7 +48,7 @@ public class Session {
 	/// <summary>Vartotojo naršyklės informacija</summary>
 	public string? UserAgent { get; set; }
 	/// <summary>IP Adresas</summary>
-	public string? UserIP { get; set; } 
+	public string? UserIP { get; set; }
 }
 
 
@@ -82,7 +82,7 @@ public class GroupMap {
 /// <summary>Sesijos pasikeitimo tipas</summary>
 public enum SessionLogType {
 	/// <summary>Nauja sesija</summary>
-	Login, 
+	Login,
 	/// <summary>Sesijos pratęsimas</summary>
 	Extend,
 	/// <summary>Sesijos galiojimo pabaiga</summary>

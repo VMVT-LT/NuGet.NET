@@ -81,14 +81,14 @@ public static class Extensions {
 		if (string.IsNullOrEmpty(dt.State))
 			throw new EntraException(271, "GetAuthForm", "Neteisingai suformuotas atsakymas", form.ToDictionary(x => x.Key, x => x.Value.FirstOrDefault()));
 
-		if (string.IsNullOrEmpty(dt.Code)) {			
+		if (string.IsNullOrEmpty(dt.Code)) {
 			if (form.TryGetValue("error", out var error)) { // OAuth2 klaidų valdymas
 				switch (error) {
-						// Bandom prisijungti (login_required - dažnas dėl naujos sesijos) 
+					// Bandom prisijungti (login_required - dažnas dėl naujos sesijos) 
 					case "login_required": dt.Redirect = AuthPrompt.Login; return dt;
-						// Dažnas reikalavimas dėl pass pasikeitimo ar MFA
+					// Dažnas reikalavimas dėl pass pasikeitimo ar MFA
 					case "interaction_required": dt.Redirect = AuthPrompt.Select; return dt;
-						// Registruojam klaidą:
+					// Registruojam klaidą:
 					case "consent_required": dt.Redirect = AuthPrompt.Consent; break;
 					case "access_denied": break;
 					case "invalid_request": break;
@@ -96,7 +96,7 @@ public static class Extensions {
 					case "invalid_scope": break;
 					case "unsupported_response_type": break;
 					case "redirect_uri_mismatch": break;
-						// Servisas neveikia - peradresuojam į LDAP:
+					// Servisas neveikia - peradresuojam į LDAP:
 					case "method_not_allowed":
 					case "temporarily_unavailable":
 					case "server_error": dt.Redirect = AuthPrompt.Ldap; break;
@@ -115,18 +115,12 @@ public static class Extensions {
 		return dt;
 	}
 
-	private static readonly Random Rnd = new();
 	private const string RndChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 	/// <summary>Sesijos rakto generavimas</summary>
 	/// <param name="length"></param>
 	/// <returns></returns>
-	public static string RandomStr(int length = 60) {
-		var sb = new System.Text.StringBuilder();
-		for (var i = 0; i < length; i++) { var c = RndChars[Rnd.Next(0, RndChars.Length)]; sb.Append(c); }
-		return sb.ToString();
-	}
-
-
+	public static string RandomStr(int length = 60) =>
+		System.Security.Cryptography.RandomNumberGenerator.GetString(RndChars, length);
 
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ParameterInfo, System.Reflection.NullabilityInfo> _nullabilityCache = [];
 	private static readonly UserSession _nullSession = new() { Session = new() };
@@ -136,7 +130,7 @@ public static class Extensions {
 		if (ctx.GetAuth(out var usr) && usr is not null) return ValueTask.FromResult<UserSession?>(usr);
 		ctx.Response.StatusCode = 401;
 		if (prm.ParameterType == typeof(UserSession)) {
-			if (!_nullabilityCache.TryGetValue(prm, out var nullability)) 
+			if (!_nullabilityCache.TryGetValue(prm, out var nullability))
 				_nullabilityCache.Add(prm, nullability = new NullabilityInfoContext().Create(prm));
 			if (nullability.WriteState == NullabilityState.Nullable) return ValueTask.FromResult<UserSession?>(null);
 		}

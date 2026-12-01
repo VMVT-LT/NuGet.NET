@@ -31,5 +31,5 @@ public class UserDetails : UserBase {
 	/// <summary>Telefono numeris</summary>
 	public string? Phone { get; set; }
 	/// <summary>Mobilaus telefono numeris</summary>
-	public string? Mobile { get; set; } 
+	public string? Mobile { get; set; }
 }

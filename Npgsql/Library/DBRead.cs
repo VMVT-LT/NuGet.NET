@@ -33,7 +33,7 @@ public class DBRead : IDisposable {
 	/// <typeparam name="T">Objekto klasė</typeparam><param name="ct"></param>
 	/// <param name="field">Lauko numeris</param><param name="jso"></param>
 	/// <returns>Suformuotas objektas</returns>
-	public async Task<T?> GetJsonbObject<T>(int field = 0, JsonSerializerOptions? jso=null, CancellationToken ct = default) where T : new() {
+	public async Task<T?> GetJsonbObject<T>(int field = 0, JsonSerializerOptions? jso = null, CancellationToken ct = default) where T : new() {
 		await using var rdr = await GetReader(ct);
 		return await rdr.ReadAsync(ct) ? (
 			jso is null ?
@@ -107,7 +107,7 @@ public class DBRead : IDisposable {
 	/// <param name="sql"></param>
 	/// <param name="param"></param>
 	public DBRead(string sql, params (string key, object? val)[] param) {
-		Db = DB.Default; Cmd = Db.Source.CreateCommand(sql);AddParam(param); PrintParams = PrintQuery = Db.Debug;
+		Db = DB.Default; Cmd = Db.Source.CreateCommand(sql); AddParam(param); PrintParams = PrintQuery = Db.Debug;
 	}
 
 	/// <summary></summary>
@@ -151,7 +151,7 @@ public class DBRead : IDisposable {
 
 	/// <summary>Pridėti Jsonb tipo parametrą</summary><param name="key"></param><param name="value"></param><param name="opts"></param>
 	public void AddJsonb(string key, object? value, JsonSerializerOptions? opts = null) => Cmd.Parameters.Add(new(key, NpgsqlDbType.Jsonb) {
-		Value = value is null ? DBNull.Value : JsonSerializer.Serialize(value, opts??DBConfig.JsonOpts)
+		Value = value is null ? DBNull.Value : JsonSerializer.Serialize(value, opts ?? DBConfig.JsonOpts)
 	});
 	/// <summary>Pridėti Jsonb tipo parametrą su klaidos reikšme</summary><param name="key"></param><param name="value"></param>
 	public void AddJsonbError(string key, object? value) => Cmd.Parameters.Add(new(key, NpgsqlDbType.Jsonb) {
@@ -181,7 +181,7 @@ public class DBRead : IDisposable {
 			if (disposing) {
 				try {
 					Cmd.Dispose();
-				} catch (Exception ex) { if(Db.Debug) Console.WriteLine($"[SQLError{Db.DebugIncr}] Dispose - {ex.Message}\n{ex.StackTrace}"); }
+				} catch (Exception ex) { if (Db.Debug) Console.WriteLine($"[SQLError{Db.DebugIncr}] Dispose - {ex.Message}\n{ex.StackTrace}"); }
 			}
 			IsDisposed = true;
 		}
@@ -206,7 +206,7 @@ public class DBReadPropInfo {
 	/// <summary></summary>
 	public PropertyInfo Prop { get; set; }
 	/// <summary></summary>
-	public bool	List { get; set; }
+	public bool List { get; set; }
 	/// <summary></summary>
 	public Action<object, object> Setter { get; set; }
 	/// <summary></summary>
@@ -226,4 +226,3 @@ public class DBReadPropInfo {
 	}
 }
 
- 

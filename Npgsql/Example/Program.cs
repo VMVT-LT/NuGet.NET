@@ -5,7 +5,7 @@ using Vmvt.Npgsql;
 // Priskiriamas standartinis DB prisijungimas
 //    galima sukurti new DB("connstring"); ir naudoti metoduose.
 //    Debug - spausdinti užklausas konsolėje
-DB.Default = new("User ID=postgres; Password=postgres; Server=localhost:5432; Database=postgres;") { Debug=true };
+DB.Default = new("User ID=postgres; Password=postgres; Server=localhost:5432; Database=postgres;") { Debug = true };
 
 
 //Duombazės paruošimas

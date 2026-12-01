@@ -73,13 +73,13 @@ public class DBImport : IDisposable {
 	/// <param name="fld">Importuojami laukai</param>
 	/// <param name="conn">DB pridijungimas</param>
 	public DBImport(string table, List<string> fld, string conn) { Table = table; Fields = fld; Conn = new NpgsqlConnection(conn); Conn.Open(); }
-	
+
 	/// <summary>Inicijuoti įkėlimą</summary>
 	/// <param name="table">Lentelės pavadinimas</param>
 	/// <param name="fld">Importuojami laukai</param>
 	/// <param name="conn">DB pridijungimas</param>
 	public DBImport(string table, List<string> fld, NpgsqlConnection conn) { Table = table; Fields = fld; Conn = conn; if (conn.State != System.Data.ConnectionState.Open) conn.Open(); }
-	
+
 	/// <summary>Inicijuoti įkėlimą</summary>
 	/// <param name="table">Lentelės pavadinimas</param>
 	/// <param name="fld">Importuojami laukai</param>

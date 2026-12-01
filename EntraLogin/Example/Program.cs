@@ -36,7 +36,7 @@ app.MapPost("/auth/login", async (HttpContext ctx, EntraAuth entra, Cancellation
 
 // Vartotojo atsijungimas
 // "r" - Nukreipimo adresas
-app.MapGet("/auth/logout", (HttpContext ctx, EntraAuth entra, string? r = null) => entra.Logout(ctx, r) );
+app.MapGet("/auth/logout", (HttpContext ctx, EntraAuth entra, string? r = null) => entra.Logout(ctx, r));
 
 // Klaidos gavimas pagal kodą
 app.MapGet("/auth/error/{guid}", (HttpContext ctx, EntraAuth entra, Guid guid) => entra.GetError(guid)?.ToError());
@@ -53,7 +53,7 @@ app.MapGet("/api/user", (HttpContext ctx, EntraAuth entra) => {
 
 
 // Supaprastintas prisijungimo gavimas
-app.MapGet("/api/members", (HttpContext ctx) => $"Tik prisijungusiems ({ctx.GetUser()?.User?.Login})" ).RequireLogin();
+app.MapGet("/api/members", (HttpContext ctx) => $"Tik prisijungusiems ({ctx.GetUser()?.User?.Login})").RequireLogin();
 // Supaprastintras rolių tikrinimas
 app.MapGet("/api/secret", () => "Paslaptis...").RequireRole("admins");
 
@@ -133,5 +133,5 @@ namespace Example {
 		}
 
 	}
-		
+
 }

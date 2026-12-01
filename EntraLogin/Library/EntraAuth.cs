@@ -194,7 +194,7 @@ public class EntraAuth {
 					await InitLdap(ctx, ret); return;
 				}
 				else if (form.Redirect is not null) {
-					ret = GetLoginUrl(auth.Return, form.Redirect, ip);  
+					ret = GetLoginUrl(auth.Return, form.Redirect, ip);
 				}
 				else if (form.Ldap) {
 					var usr = await Ldap.Login(form.User!, form.Pass!);
@@ -354,7 +354,7 @@ public class EntraAuth {
 		}
 
 		if (Config.Session.StrictIP && ret.Session.UserIP != ctx.Connection.RemoteIpAddress?.ToString()) KillSession(ret, "Pasikeitė IP");
-		if (Config.Session.StrictUA && ret.Session.UserAgent != ctx.Request.Headers.UserAgent.ToString()) KillSession(ret, "Pasikeitė naršyklė"); 		
+		if (Config.Session.StrictUA && ret.Session.UserAgent != ctx.Request.Headers.UserAgent.ToString()) KillSession(ret, "Pasikeitė naršyklė");
 
 		if (ret.Session.Expire < DateTime.UtcNow) { CleanSessions(true); return SetNoSession(ctx); }
 		if (ret.Session.Extend < DateTime.UtcNow) ret = ExtendSession(ctx, ret);
@@ -391,8 +391,7 @@ public class EntraAuth {
 			});
 			var ret = new UserSession() {
 				User = sess.User, Manager = sess.Manager, Groups = sess.Groups, Roles = sess.Roles,
-				Data = sess.Data,
-				SSID = Extensions.RandomStr(Config.Session.KeyLength),
+				Data = sess.Data, SSID = Extensions.RandomStr(Config.Session.KeyLength),
 				Session = new() {
 					Extended = sess.Session.Extended + 1,
 					Provider = sess.Session.Provider,
@@ -410,14 +409,14 @@ public class EntraAuth {
 	private void CleanSessions(bool force = true) {
 		if (force || NextSessionClean < DateTime.UtcNow) {
 			NextSessionClean = DateTime.UtcNow.AddSeconds(Config.Session.CleanExpired);
-			Task.Run(async() => {
+			Task.Run(async () => {
 				try {
 					var date = DateTime.UtcNow;
 					foreach (var sess in SessionList) {
 						if (sess.Value.Session.Expire < date) {
 							SessionList.TryRemove(sess.Key, out _);
-							if (Config.SessionHandler is not null) 
-								await Config.SessionHandler(SessionLogType.Expire, sess.Value);			
+							if (Config.SessionHandler is not null)
+								await Config.SessionHandler(SessionLogType.Expire, sess.Value);
 						}
 					}
 				} catch (Exception ex) {

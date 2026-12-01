@@ -41,9 +41,9 @@ public static class ErrorExtensions {
 	public static async Task<ErrorResponse> Error(this HttpResponse rsp, int status, string msg, params string[] str) => await rsp.Error(new ErrorResponse(status, msg, str));
 
 	/// <summary>Užklausos klaida</summary>
-	public static async Task<ErrorResponse> E400(this HttpResponse rsp, string? msg =null, params string[] str) => await rsp.Error(400, msg??"Užklausos klaida", str);
+	public static async Task<ErrorResponse> E400(this HttpResponse rsp, string? msg = null, params string[] str) => await rsp.Error(400, msg ?? "Užklausos klaida", str);
 	/// <summary>Kritinė klaida</summary>
-	public static async Task<ErrorResponse> E500(this HttpResponse rsp, string? msg = null, params string[] str) => await rsp.Error(500, msg??"Sistemos klaida", str);
+	public static async Task<ErrorResponse> E500(this HttpResponse rsp, string? msg = null, params string[] str) => await rsp.Error(500, msg ?? "Sistemos klaida", str);
 	/// <summary>Nerasta</summary>
 	public static async Task<ErrorResponse> E404(this HttpResponse rsp, string msg, params string[] str) => await rsp.Error(404, msg, str);
 
@@ -51,7 +51,7 @@ public static class ErrorExtensions {
 	/// <summary>Autorizacijos klaida</summary>
 	public static async Task<ErrorResponse> E401(this HttpResponse rsp) => await rsp.Error(Er401);
 	private static ErrorResponse Er401 { get; } = new() { Code = 401, Status = "Unauthorized", Message = "Reikalinga vartotojo autorizacija" };
-	
+
 	/// <summary>Prieigos klaida</summary>
 	public static async Task<ErrorResponse> E403(this HttpResponse rsp) => await rsp.Error(Er403);
 	private static ErrorResponse Er403 { get; } = new() { Code = 403, Status = "Forbidden", Message = "Jūs neturite prieigos prie šio resourso" };

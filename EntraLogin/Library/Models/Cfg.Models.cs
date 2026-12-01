@@ -81,7 +81,7 @@ public class EntraCfgGraph {
 	/// <summary>Versija</summary>
 	public string Version { get; set; } = "v1.0";
 	/// <summary>Vartotojo duomenų gavimo adresas</summary>
- 	public string GetUser { get; set; } = "/me?$select=id,userPrincipalName,displayName,givenName,surname,jobTitle,department,mail,mobilePhone,businessPhones,onPremisesSamAccountName,officeLocation&$expand=manager($select=userPrincipalName,displayName,department,jobTitle)";
+	public string GetUser { get; set; } = "/me?$select=id,userPrincipalName,displayName,givenName,surname,jobTitle,department,mail,mobilePhone,businessPhones,onPremisesSamAccountName,officeLocation&$expand=manager($select=userPrincipalName,displayName,department,jobTitle)";
 	/// <summary>Vartotojų grupių gavimo adresas</summary>
 	public string GetGroups { get; set; } = "/me/memberOf?$top=100&$select=id,displayName";
 }

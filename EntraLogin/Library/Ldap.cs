@@ -18,6 +18,9 @@ public class LdapAuth(EntraCfgLdap cfg) {
 			using var conn = new LdapConnection();
 			LdapUser? ret = null;
 			try {
+				//TODO: Privestinai naudoti TLS
+				if (Config.Port == 636) conn.SecureSocketLayer = true;
+
 				await conn.ConnectAsync(Config.Host, Config.Port);
 				conn.Constraints = new() { ReferralFollowing = true };
 				await conn.BindAsync(upn, pass);

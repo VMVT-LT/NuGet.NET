@@ -63,15 +63,13 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 				if (pv is not null) {
 					var mf = Fields.FirstOrDefault(j => string.Equals(n, j, StringComparison.OrdinalIgnoreCase))
 						?? throw new Exception($"Invalid search field '{n}'");
-					if (i.PropertyType == typeof(int?) && (int)pv == -1) { whr.Add($"\"{mf}\" is null"); }
-					else { param[$"@{mf}"] = pv; whr.Add($"\"{mf}\"=@{mf}"); }
+					if (i.PropertyType == typeof(int?) && (int)pv == -1) { whr.Add($"\"{mf}\" is null"); } else { param[$"@{mf}"] = pv; whr.Add($"\"{mf}\"=@{mf}"); }
 				}
 			}
 		}
 		if (!string.IsNullOrWhiteSpace(Search)) {
 			if (!Fields.Contains("search")) { throw new Exception("Search not available"); }
-			if (StartsWith) { whr.Add($"search like @qs||'%'"); param[$"@qs"] = Search; }
-			else {
+			if (StartsWith) { whr.Add($"search like @qs||'%'"); param[$"@qs"] = Search; } else {
 				var qs = Search.ToLower().Replace("  ", " ").Split(" ");
 				for (var i = 0; i < qs.Length; i++) {
 					var j = qs[i];
@@ -187,8 +185,7 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 			using var reader = await conn.BeginTextExportAsync("COPY export_data TO STDOUT (FORMAT CSV, HEADER)");
 			if (reader is StreamReader streamReader)
 				await streamReader.BaseStream.CopyToAsync(wrt);
-		}
-		finally {
+		} finally {
 			await using var cmd = new NpgsqlCommand("DROP TABLE IF EXISTS export_data", conn);
 			await cmd.ExecuteNonQueryAsync();
 		}

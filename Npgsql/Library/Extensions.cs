@@ -41,7 +41,7 @@ public static class Extensions {
 		return row;
 	}
 
-		private static readonly ConcurrentDictionary<Type, PropertyInfo[]> PropertyCache = [];
+	private static readonly ConcurrentDictionary<Type, PropertyInfo[]> PropertyCache = [];
 
 	/// <summary>Gauti objekto klasės parametrų informaciją</summary>
 	/// <typeparam name="T">Objekto klasė</typeparam>
@@ -143,7 +143,8 @@ public static class Extensions {
 
 	/// <summary>Exception -> JSON</summary>
 	public static readonly JsonSerializerOptions JsonSafe = new() {
-		ReferenceHandler = ReferenceHandler.IgnoreCycles, WriteIndented = false,
+		ReferenceHandler = ReferenceHandler.IgnoreCycles,
+		WriteIndented = false,
 		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 		TypeInfoResolver = new DefaultJsonTypeInfoResolver {
 			Modifiers = { JsonIgnoreReflectionTypes }

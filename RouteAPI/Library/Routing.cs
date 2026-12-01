@@ -41,15 +41,15 @@ public class RouteGroup(string name) {
 /// <summary></summary>
 public enum Method {
 	/// <summary>HTTP GET</summary>
-	Get, 
+	Get,
 	/// <summary>HTTP POST</summary>
 	Post,
 	/// <summary>HTTP PUT</summary>
 	Put,
 	/// <summary>HTTP PATCH</summary>
-	Patch, 
+	Patch,
 	/// <summary>HTTP DELETE</summary>
-	Delete 
+	Delete
 }
 
 /// <summary></summary>
@@ -80,7 +80,7 @@ public class Route(string path, Delegate hnd, Method method = Method.Get) {
 	/// <summary>Parametrai</summary>
 	[JsonIgnore] public List<RouteParam>? Params { get; set; }
 	/// <summary>Pagrindinė funkcija</summary>
-	[JsonIgnore] public Delegate Handler { get; set; } = hnd; 
+	[JsonIgnore] public Delegate Handler { get; set; } = hnd;
 	/// <summary>Funkcija paleidžiama prieš pagrindinę užklausą</summary>
 	[JsonIgnore] public Func<HttpContext, Task<bool>>? Before { get; set; }
 	/// <summary>Funkcija paleidžiama po pagrindinės užklausos</summary>
