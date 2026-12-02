@@ -106,10 +106,11 @@ public class EntraAuth {
 			LdapList[auth.State] = auth;
 			CleanLdap();
 			SetAuthCsrfCookie(ctx, auth, SameSiteMode.Lax);
-			if (string.IsNullOrEmpty(Config.Endpoints.LdapForm))
+			if (string.IsNullOrEmpty(Config.Endpoints.LdapForm)) {
+				ctx.Response.ContentType = "text/html";
 				await ctx.Response.WriteAsync(LdapAuth.LoginForm.Replace("{state}", auth.State).Replace("{post}", Config.Endpoints.LdapPost));
-			else
-				ctx.Response.Redirect(Config.Endpoints.LdapForm.AddQueryParam("state", auth.State));
+			}
+			else ctx.Response.Redirect(Config.Endpoints.LdapForm.AddQueryParam("state", auth.State));
 		}
 		catch (EntraException) { throw; }
 		catch (Exception ex) {
