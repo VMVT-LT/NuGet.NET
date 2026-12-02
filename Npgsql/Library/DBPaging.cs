@@ -87,7 +87,7 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 		var qry = $"SELECT {slt} FROM {Table} {where} {(srt is null ? "" : $"ORDER By {srt} {(Desc ? "Desc" : "Asc")}")} {lmt}";
 		if (advs) qry = $"SELECT * FROM ({qry}) WHERE srsiml>0";
 
-		return (qry, param, await Db.GetCount(Table, where, param));
+		return (qry, param, Total ? await Db.GetCount(Table, where, param) : 0);
 	}
 
 
