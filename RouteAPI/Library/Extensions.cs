@@ -52,7 +52,9 @@ public static partial class Extensions {
 		}
 
 #if DEBUG //Disable Swagger
-		app.MapGet("swagger-custom.css", () => ".model-container { margin: 5px 10px !important; }\r\n.model-box { padding: 5px 10px !important; }\r\n.swagger-ui .info { margin:20px 10px !important; }\r\n").ExcludeFromDescription();
+		app.MapGet("swagger-custom.css", () => ".model-container { margin: 5px 10px !important; }\r\n.model-box { padding: 5px 10px !important; }\r\n.swagger-ui .info { margin:20px 10px !important; }\r\n" +
+			".swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > table.responses-table,\r\n.swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > div > h4 { display: none; }\r\n")
+			.ExcludeFromDescription();
 #endif
 	}
 
