@@ -32,4 +32,18 @@ public class UserDetails : UserBase {
 	public string? Phone { get; set; }
 	/// <summary>Mobilaus telefono numeris</summary>
 	public string? Mobile { get; set; }
+	/// <summary>Vartotojo nuotrauka (tik EntraID; JSON atsakyme nesiunčiama)</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	public UserPhoto? Photo { get; set; }
+}
+
+
+/// <summary>Vartotojo nuotrauka</summary>
+public class UserPhoto {
+	/// <summary>Nuotraukos dydis</summary>
+	public PhotoSize Size { get; set; }
+	/// <summary>Turinio tipas (pvz. image/jpeg)</summary>
+	public string ContentType { get; set; } = "image/jpeg";
+	/// <summary>Nuotraukos duomenys</summary>
+	public byte[] Data { get; set; } = [];
 }

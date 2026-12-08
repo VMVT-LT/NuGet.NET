@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -40,6 +41,7 @@ public class EntraAuth {
 
 	private string GraphUser => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetUser}";
 	private string GraphGroups => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetGroups}";
+	private string GraphPhoto(PhotoSize size) => $"https://{Config.Graph.Host}/{Config.Graph.Version}/{Config.Graph.GetPhoto.Replace("{size}", $"{(int)size}x{(int)size}")}";
 	private string AuthCallback => $"{Config.Endpoints.Host}{Config.Endpoints.Callback}";
 	private string AuthToken => $"https://{Config.Auth.Host}/{Uri.EscapeDataString(Config.Auth.Tenant)}{Config.Auth.UrlToken}";
 	private string AuthCsrfCookieName => $"{Config.Session.CookieName}_AUTH";
@@ -251,7 +253,7 @@ public class EntraAuth {
 					try {
 						var at = await GetLoginToken(form.Code!, auth.CodeVerifier, ct);
 						ValidateIdToken(at.IdToken, auth);
-						var usr = await GetUser(at.AT!, true, ct);
+						var usr = await GetUser(at.AT!, true, Config.Graph.PhotoSize, ct);
 						if (string.IsNullOrWhiteSpace(usr.Login))
 							throw new EntraException(238, "Entra.Auth", "Nerastas vartotojo prisijungimo vardas", null);
 						AddCookie(ctx, usr.ToSession(Config));
@@ -428,13 +430,15 @@ public class EntraAuth {
 		}
 	}
 
-	private async Task<GraphUser> GetUser(string at, bool groups = false, CancellationToken ct = default) {
+	private async Task<GraphUser> GetUser(string at, bool groups = false, PhotoSize photo = PhotoSize.None, CancellationToken ct = default) {
 		try {
+			var photoTask = GetPhoto(at, photo, ct);
 			var ret = await GraphGet<GraphUser>(GraphUser, at, ct) ??
 				throw new EntraException(252, "Graph.User", "Empty response");
 			if (ret.Error is not null)
 				throw new EntraException(253, "Graph.User", ret.Error.Message ?? "Klaida", ret.Error);
 			if (groups) ret.Groups = await GetGroups(at, null, ct);
+			ret.Photo = await photoTask;
 			return ret;
 		}
 		catch (EntraException) { throw; }
@@ -458,6 +462,42 @@ public class EntraAuth {
 		catch (EntraException) { throw; }
 		catch (Exception ex) {
 			throw new EntraException(258, "Graph.Groups", ex.Message, ex);
+		}
+	}
+
+	private static readonly TimeSpan PhotoTimeout = TimeSpan.FromSeconds(5);
+
+	private async Task<UserPhoto?> GetPhoto(string at, PhotoSize size = PhotoSize.P96, CancellationToken ct = default) {
+		if (size == PhotoSize.None || !Enum.IsDefined(size)) return null;
+		try {
+			using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			cts.CancelAfter(PhotoTimeout);
+			using var req = new HttpRequestMessage(HttpMethod.Get, GraphPhoto(size));
+			req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", at);
+			using var rsp = await HClient.SendAsync(req, cts.Token);
+			if (rsp.StatusCode == HttpStatusCode.NotFound) return null; // Vartotojas neturi nuotraukos
+			if (!rsp.IsSuccessStatusCode) {
+				GraphError? err = null;
+				try { err = (await rsp.Content.ReadFromJsonAsync<GraphResponse>(cts.Token))?.Error; } catch { /* Ne JSON atsakymas */ }
+				throw new EntraException(259, "Graph.Photo", $"{err?.Message ?? "MS Graph klaida"} (HTTP {(int)rsp.StatusCode})", err);
+			}
+			var data = await rsp.Content.ReadAsByteArrayAsync(cts.Token);
+			if (data.Length == 0) return null;
+			var type = rsp.Content.Headers.ContentType?.MediaType;
+			return new() {
+				Size = size,
+				ContentType = type is not null && type.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? type : "image/jpeg",
+				Data = data
+			};
+		}
+		catch (OperationCanceledException) when (ct.IsCancellationRequested) { return null; }
+		catch (Exception ex) {
+			// Nuotrauka neprivaloma: klaida perduodama ErrorHandler, prisijungimas tęsiamas
+			if (Config.ErrorHandler is not null) {
+				try { await Config.ErrorHandler(ex as EntraException ?? new EntraException(260, "Graph.Photo", "Nepavyko gauti vartotojo nuotraukos", ex)); }
+				catch { /* Klaidų apdorojimo klaida neturi nutraukti prisijungimo */ }
+			}
+			return null;
 		}
 	}
 
@@ -546,6 +586,11 @@ public class EntraAuth {
 		if (ret.Session.Extend < DateTime.UtcNow) ret = ExtendSession(ctx, ret);
 		ctx.Items["User"] = usr = ret; return true;
 	}
+
+	/// <summary>Gauti prisijungusio vartotojo nuotrauką</summary>
+	/// <param name="ctx"></param>
+	/// <returns></returns>
+	public UserPhoto? GetPhoto(HttpContext ctx) => GetAuth(ctx, out var usr) ? usr.User?.Photo : null;
 
 	private static bool SetNoSession(HttpContext ctx) { ctx.Items["NoSession"] = true; return false; }
 	private static bool NoSession(HttpContext ctx) => ctx.Items["NoSession"] is true;

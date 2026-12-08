@@ -84,4 +84,30 @@ public class GraphUser : GraphUserBase {
 	[JsonPropertyName("manager")] public GraphUserBase? Manager { get; set; }
 	/// <summary>Vartotojo grupės </summary>
 	public List<GraphGroup> Groups { get; set; } = [];
+	/// <summary>Vartotojo nuotrauka</summary>
+	[JsonIgnore] public UserPhoto? Photo { get; set; }
+}
+
+/// <summary>Vartotojo nuotraukos dydis</summary>
+public enum PhotoSize {
+	/// <summary>Nuotrauka negaunama</summary>
+	None = 0,
+	/// <summary>48x48 px</summary>
+	P48 = 48,
+	/// <summary>64x64 px</summary>
+	P64 = 64,
+	/// <summary>96x96 px (numatytasis)</summary>
+	P96 = 96,
+	/// <summary>120x120 px</summary>
+	P120 = 120,
+	/// <summary>240x240 px</summary>
+	P240 = 240,
+	/// <summary>360x360 px</summary>
+	P360 = 360,
+	/// <summary>432x432 px</summary>
+	P432 = 432,
+	/// <summary>504x504 px</summary>
+	P504 = 504,
+	/// <summary>648x648 px</summary>
+	P648 = 648
 }

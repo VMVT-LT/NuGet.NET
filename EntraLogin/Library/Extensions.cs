@@ -204,7 +204,8 @@ public static class GraphExtensions {
 		Email = usr.Email,
 		LoginAD = usr.LoginAD,
 		Mobile = usr.Mobile,
-		Phone = usr.Phone
+		Phone = usr.Phone,
+		Photo = usr.Photo
 	};
 
 	/// <summary>Gauti Graph vartotojo vadovą</summary>
