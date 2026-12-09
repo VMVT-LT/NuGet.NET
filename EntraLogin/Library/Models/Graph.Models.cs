@@ -84,8 +84,16 @@ public class GraphUser : GraphUserBase {
 	[JsonPropertyName("manager")] public GraphUserBase? Manager { get; set; }
 	/// <summary>Vartotojo grupės </summary>
 	public List<GraphGroup> Groups { get; set; } = [];
-	/// <summary>Vartotojo nuotrauka</summary>
-	[JsonIgnore] public UserPhoto? Photo { get; set; }
+}
+
+/// <summary>MS Graph prieigos raktas</summary>
+internal sealed class GraphToken(string value, DateTime expire) {
+	/// <summary>Prieigos raktas</summary>
+	public string Value { get; } = value;
+	/// <summary>Galiojimo pabaiga</summary>
+	public DateTime Expire { get; } = expire;
+	/// <summary>Ar baigėsi galiojimas</summary>
+	public bool Expired => Expire <= DateTime.UtcNow;
 }
 
 /// <summary>Vartotojo nuotraukos dydis</summary>

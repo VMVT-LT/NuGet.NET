@@ -88,9 +88,9 @@ public class EntraCfgGraph {
 	public string GetUser { get; set; } = "/me?$select=id,userPrincipalName,displayName,givenName,surname,jobTitle,department,mail,mobilePhone,businessPhones,onPremisesSamAccountName,officeLocation&$expand=manager($select=userPrincipalName,displayName,department,jobTitle)";
 	/// <summary>Vartotojų grupių gavimo adresas</summary>
 	public string GetGroups { get; set; } = "/me/memberOf?$top=100&$select=id,displayName";
-	/// <summary>Vartotojo nuotraukos gavimo adresas ({size} - dydis, pvz. 96x96)</summary>
+	/// <summary>Vartotojo nuotraukos gavimo adresas</summary>
 	public string GetPhoto { get; set; } = "/me/photos/{size}/$value";
-	/// <summary>Prisijungimo metu gaunamos vartotojo nuotraukos dydis (None - negauti)</summary>
+	/// <summary>Vartotojo nuotraukos dydis</summary>
 	public PhotoSize PhotoSize { get; set; } = PhotoSize.P96;
 }
 

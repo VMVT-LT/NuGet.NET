@@ -26,6 +26,9 @@ public class UserSession : UserData {
 	public string SSID { get; set; } = "";
 	/// <summary>Sesijos baziniai duomenys</summary>
 	public Session Session { get; set; } = null!;
+	/// <summary>MS Graph prieigos raktas</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	internal GraphToken? GraphToken { get; set; }
 
 	/// <summary></summary><param name="ctx"></param><param name="prm"></param>
 	public static async ValueTask<UserSession?> BindAsync(HttpContext ctx, ParameterInfo prm) => await Extensions.SessionService(ctx, prm);

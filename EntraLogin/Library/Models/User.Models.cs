@@ -32,9 +32,6 @@ public class UserDetails : UserBase {
 	public string? Phone { get; set; }
 	/// <summary>Mobilaus telefono numeris</summary>
 	public string? Mobile { get; set; }
-	/// <summary>Vartotojo nuotrauka (tik EntraID; JSON atsakyme nesiunčiama)</summary>
-	[System.Text.Json.Serialization.JsonIgnore]
-	public UserPhoto? Photo { get; set; }
 }
 
 

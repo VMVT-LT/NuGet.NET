@@ -15,9 +15,6 @@ cfg.ErrorHandler = Auth.ErrorHandler;
 // Išjungiama "SameSite" slapuko apsauga
 cfg.Debug = true;
 
-// Vartotojo nuotraukos dydis, gaunamas prisijungimo metu 
-// cfg.Graph.PhotoSize = PhotoSize.P240;
-
 // Pridedamas EntraAuth servias ir tiesioginis sesijos perdavimas
 builder.Services.AddEntraService(cfg);
 
@@ -53,9 +50,9 @@ app.MapGet("/api/user", (HttpContext ctx, EntraAuth entra) => {
 	return Results.Unauthorized();
 });
 
-// Vartotojo nuotrauka (gaunama iš MS Graph prisijungimo metu)
-app.MapGet("/api/user/photo", (HttpContext ctx, EntraAuth entra) =>
-	entra.GetPhoto(ctx) is { } photo ? Results.File(photo.Data, photo.ContentType) : Results.NotFound()
+// Vartotojo nuotrauka (gaunama iš MS Graph užklausos metu, kol galioja prisijungimo raktas)
+app.MapGet("/api/user/photo", async (HttpContext ctx, EntraAuth entra, CancellationToken ct) =>
+	await entra.GetPhoto(ctx, null, ct) is { } photo ? Results.File(photo.Data, photo.ContentType) : Results.NotFound()
 ).RequireLogin();
 
 
