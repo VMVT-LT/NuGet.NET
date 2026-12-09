@@ -63,10 +63,13 @@ public class RouteApi {
 	private static JsonSerializerOptions NewJsonOpts() {
 		var ret = new JsonSerializerOptions() {
 			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+			PropertyNameCaseInsensitive = true,
 			WriteIndented = false
 		};
 		var c = ret.Converters;
 		c.Add(new CustomDateTimeConverter());
+		c.Add(new CustomDateOnlyConverter());
 		c.Add(new CustomIntStringTupleConverter());
 		c.Add(new JsonStringEnumConverter());
 		return ret;
