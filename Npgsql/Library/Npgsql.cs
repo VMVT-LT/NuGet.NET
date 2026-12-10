@@ -1,5 +1,9 @@
 ﻿using Npgsql;
+using System.Buffers.Binary;
+using System.Collections;
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Vmvt.Npgsql;
@@ -36,8 +40,31 @@ public class DB {
 	}
 
 
+	/// <summary>Didžiausias įsimenamų įrašų skaičių kiekis (užklausų variantų)</summary>
+	public int CountCacheSize { get; set; } = 5000;
+
 	private readonly ConcurrentDictionary<string, (int num, DateTime tmo)> Counts = [];
 	private DateTime CountClean { get; set; } = DateTime.UtcNow.AddMinutes(5);
+
+	/// <summary>Įrašų skaičiaus raktas: SHA-256 maiša, kad podėlis nelaikytų paieškos frazių (vienas įrašas užima tiek pat atminties nepriklausomai nuo frazės ilgio)</summary>
+	private static string CountKey(string table, string? where, Dictionary<string, object?>? param) {
+		using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+		HashAdd(h, table); HashAdd(h, where);
+		if (param is not null) foreach (var i in param) {
+			HashAdd(h, i.Key);
+			if (i.Value is IEnumerable lst and not string) { foreach (var j in lst) HashAdd(h, j?.ToString()); HashAdd(h, null, -2); }
+			else HashAdd(h, i.Value?.ToString());
+		}
+		return Convert.ToHexString(h.GetHashAndReset());
+	}
+
+	/// <summary>Reikšmė su ilgio prefiksu, kad skirtingos parametrų reikšmės ("ab"+"c" ir "a"+"bc") nesutaptų</summary>
+	private static void HashAdd(IncrementalHash h, string? val, int nul = -1) {
+		Span<byte> len = stackalloc byte[4];
+		BinaryPrimitives.WriteInt32LittleEndian(len, val?.Length ?? nul);
+		h.AppendData(len);
+		if (val is not null) h.AppendData(MemoryMarshal.AsBytes(val.AsSpan()));
+	}
 
 	/// <summary>Užklausos įrašų skaičiaus gavimas</summary>
 	/// <param name="table">Lentelė</param>
@@ -45,12 +72,11 @@ public class DB {
 	/// <param name="param">Užklausos parametrai</param>
 	/// <returns>Įrašų skaičius</returns>
 	public async Task<int> GetCount(string table, string? where, Dictionary<string, object?>? param = null) {
-		var qry = $"{table}{where}";
-		if (param?.Count > 0) foreach (var i in param) qry += i.Value?.ToString();
+		var qry = CountKey(table, where, param);
 		var now = DateTime.UtcNow;
 		if (Counts.TryGetValue(qry, out var cnt) && cnt.tmo > now) return cnt.num;
 
-		if (Counts.Count > 5000) { Counts.Clear(); }
+		if (Counts.Count >= CountCacheSize) { Counts.Clear(); }
 		else if (CountClean < now) {
 			CountClean = now.AddSeconds(CountReset * 2);
 			foreach (var i in Counts) {

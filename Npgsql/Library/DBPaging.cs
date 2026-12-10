@@ -31,6 +31,8 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 	public int Page { get; set; } = 1;
 	/// <summary>Rikiavimas</summary>
 	public string? Sort { get; set; } = "ID";
+	/// <summary>Priverstinai rikiuoti</summary>
+	public bool ForceSort { get; set; }
 	/// <summary>Rodomi duomenų laukai</summary>
 	public List<string>? Select { get; set; }
 	/// <summary>Duomenų lentelės laukai</summary>
@@ -78,7 +80,7 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 					param[$"@s{i}"] = j;
 				}
 				slt = $"similarity(search,@srhq){(string.IsNullOrEmpty(SearchSort) ? "" : "*" + SearchSort)} srsiml, {slt}";
-				srt = $"srsiml desc" + (srt is null ? "" : "," + srt);
+				srt = ForceSort ? srt : $"srsiml desc" + (srt is null ? "" : "," + srt);
 				param["@srhq"] = Search; advs = true;
 			}
 		}
