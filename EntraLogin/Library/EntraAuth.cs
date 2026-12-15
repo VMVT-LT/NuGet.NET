@@ -82,7 +82,7 @@ public class EntraAuth {
 	public void Init(HttpContext ctx, string? ret = null, AuthPrompt? prompt = null) {
 		try {
 			if (Config.Ldap.ForceLdap || (prompt == AuthPrompt.Ldap && Config.Ldap.AllowLdap))
-				InitLdap(ctx, ret).Wait();
+				InitLdap(ctx, ret).GetAwaiter().GetResult();
 			else
 				InitEntra(ctx, ret, prompt);
 		}
