@@ -250,21 +250,23 @@ public class EntraAuth {
 					AddCookie(ctx, usr.ToSession(Config));
 				}
 				else {
+					UserSession? sess = null;
 					try {
 						var at = await GetLoginToken(form.Code!, auth.CodeVerifier, ct);
 						ValidateIdToken(at.IdToken, auth);
 						var usr = await GetUser(at.AT!, true, ct);
 						if (string.IsNullOrWhiteSpace(usr.Login))
 							throw new EntraException(238, "Entra.Auth", "Nerastas vartotojo prisijungimo vardas", null);
-						var sess = usr.ToSession(Config);
+						sess = usr.ToSession(Config);
 						sess.GraphToken = CreateGraphToken(at);
-						AddCookie(ctx, sess);
 					}
 					catch (Exception) {
 						if (auth.Prompt) throw;
 						//Pabandom persiloginti
 						ret = GetLoginUrl(ctx, auth.Return, AuthPrompt.Select, ip);
 					}
+					// SessionHandler klaida nekartojama - iškart į klaidos puslapį
+					if (sess is not null) AddCookie(ctx, sess);
 				}
 				ctx.Response.Redirect(ret);
 			}

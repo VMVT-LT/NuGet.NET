@@ -108,9 +108,9 @@ public class LdapAuth(EntraCfgLdap cfg) {
 	</style>
 	<script>history.replaceState({},document.title,location.protocol+'//'+location.host+location.pathname);</script>
 </head>
-<body><form action=""{post}"" method=""post"" autocomplete=""off"">
-	<div><label for=""user"">El. pašto adresas</label><input type=""text"" id=""user"" name=""user"" required autocomplete=""off""></div>
-	<div><label for=""{state}"">Slaptažodis</label><input type=""text"" name=""{state}"" id=""{state}"" onfocus=""this.type='password'"" autocomplete=""one-time-code"" required></div>
+<body><form action=""{post}"" method=""post"">
+	<div><label for=""user"">El. pašto adresas</label><input type=""text"" id=""user"" name=""user"" required autocomplete=""username""></div>
+	<div><label for=""pass"">Slaptažodis</label><input type=""password"" id=""pass"" name=""pass"" required autocomplete=""current-password""></div>
 	<button type=""submit"">Prisijungti</button><input type=""hidden"" name=""state"" value=""{state}"">
 <p><b>Dėmesio</b>: Šis prisijungimas yra pagalbinis, esant klausimams kreipkitės į IT skyrių.</p>
 </form></body></html>";

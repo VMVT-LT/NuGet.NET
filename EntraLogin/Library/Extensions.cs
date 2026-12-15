@@ -75,8 +75,7 @@ public static class Extensions {
 	/// <returns></returns>
 	public static AuthForm GetAuthForm(this IFormCollection form) {
 		form.TryGetValue("state", out var state); form.TryGetValue("code", out var cd);
-		form.TryGetValue("user", out var user); form.TryGetValue(state.ToString(), out var pass);
-		if (string.IsNullOrEmpty(pass)) form.TryGetValue("pass", out pass);
+		form.TryGetValue("user", out var user); form.TryGetValue("pass", out var pass);
 		var dt = new AuthForm() { State = state, Code = cd, User = user, Pass = pass, Request = Guid.TryParse(state, out var rq) ? rq : null };
 		if (string.IsNullOrEmpty(dt.State))
 			throw new EntraException(271, "GetAuthForm", "Neteisingai suformuotas atsakymas", form.ToDictionary(x => x.Key, x => x.Value.FirstOrDefault()));
