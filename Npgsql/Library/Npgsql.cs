@@ -107,6 +107,25 @@ public class DB {
 		using var rdr = new DBRead(sql, key, val, this) { Timeout = Timeout }; return await rdr.Execute();
 	}
 
+	/// <summary>Gauti pirmo įrašo pirmo lauko reikšmę</summary>
+	/// <typeparam name="T">Reikšmės tipas</typeparam>
+	/// <param name="sql">Užklausos tekstas</param>
+	/// <param name="param">Parametrai</param>
+	/// <returns>Reikšmė arba default, jei įrašo nėra ar reikšmė NULL</returns>
+	public async Task<T?> ExecuteScalar<T>(string sql, params (string key, object? val)[] param) {
+		using var rdr = new DBRead(sql, this, param) { Timeout = Timeout }; return await rdr.GetScalar<T>();
+	}
+
+	/// <summary>Gauti pirmo įrašo pirmo lauko reikšmę</summary>
+	/// <typeparam name="T">Reikšmės tipas</typeparam>
+	/// <param name="sql">Užklausos tekstas</param>
+	/// <param name="key">Parametras</param>
+	/// <param name="val">Parametro reikšmė</param>
+	/// <returns>Reikšmė arba default, jei įrašo nėra ar reikšmė NULL</returns>
+	public async Task<T?> ExecuteScalar<T>(string sql, string key, object? val) {
+		using var rdr = new DBRead(sql, key, val, this) { Timeout = Timeout }; return await rdr.GetScalar<T>();
+	}
+
 
 	/// <summary>Inicijuoti duomenų skaitytuvą</summary>
 	/// <param name="sql">Užklausos tekstas</param>
@@ -122,7 +141,7 @@ public class DB {
 
 	/// <summary>Inicijuoti duomenų skaitytuvą</summary>
 	/// <param name="sql">Užklausos tekstas</param><param name="key">Parametro pavadinimas</param><param name="value">Parametro reikšmė</param>
-	public DBRead Read(string sql, string key, object? value) => new(sql, key, value) { Timeout = Timeout };
+	public DBRead Read(string sql, string key, object? value) => new(sql, key, value, this) { Timeout = Timeout };
 
 
 
@@ -141,6 +160,14 @@ public class DB {
 	/// <summary>Paleisti duomenų bazės užklausą</summary>
 	/// <param name="sql">Užklausos tekstas</param><param name="key">Parametras</param><param name="val">Parametro reikšmė</param><returns>Paveiktų įrašų skaičius</returns>
 	public static async Task<int> Exec(string sql, string key, object? val) => await Default.Execute(sql, key, val);
+
+	/// <summary>Gauti pirmo įrašo pirmo lauko reikšmę</summary>
+	/// <typeparam name="T">Reikšmės tipas</typeparam><param name="sql">Užklausos tekstas</param><param name="param">Parametrai</param><returns>Reikšmė arba default, jei įrašo nėra ar reikšmė NULL</returns>
+	public static async Task<T?> ExecScalar<T>(string sql, params (string key, object? val)[] param) => await Default.ExecuteScalar<T>(sql, param);
+
+	/// <summary>Gauti pirmo įrašo pirmo lauko reikšmę</summary>
+	/// <typeparam name="T">Reikšmės tipas</typeparam><param name="sql">Užklausos tekstas</param><param name="key">Parametras</param><param name="val">Parametro reikšmė</param><returns>Reikšmė arba default, jei įrašo nėra ar reikšmė NULL</returns>
+	public static async Task<T?> ExecScalar<T>(string sql, string key, object? val) => await Default.ExecuteScalar<T>(sql, key, val);
 
 }
 

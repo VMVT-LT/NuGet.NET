@@ -1,5 +1,6 @@
 ﻿using Npgsql;
 using NpgsqlTypes;
+using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
@@ -130,22 +131,39 @@ public class DBRead : IDisposable {
 
 	/// <summary></summary><param name="param"></param>
 	public void AddParam(params (string key, object? val)[] param) {
-		if (param?.Length > 0) foreach (var (key, val) in param) Cmd.Parameters.Add(new(key, val ?? DBNull.Value));
+		if (param?.Length > 0) foreach (var (key, val) in param) Cmd.Parameters.Add(new(key, ParamValue(val)));
 	}
 	/// <summary></summary><param name="param"></param>
 	public void AddParam(Dictionary<string, object?>? param) {
-		if (param?.Count > 0) foreach (var p in param) Cmd.Parameters.Add(new(p.Key, p.Value ?? DBNull.Value));
+		if (param?.Count > 0) foreach (var p in param) Cmd.Parameters.Add(new(p.Key, ParamValue(p.Value)));
 	}
 	/// <summary>Pridėti užklausos parametrą</summary>
 	/// <param name="key">Parametras</param>
 	/// <param name="value">Reikšmė</param>
-	public void AddParam(string key, object? value) => Cmd.Parameters.Add(new(key, value ?? DBNull.Value));
+	public void AddParam(string key, object? value) => Cmd.Parameters.Add(new(key, ParamValue(value)));
 	/// <summary>Pridėti parametrą su tipu</summary><param name="key"></param><param name="value"></param><param name="type"></param>
-	public void AddParam(string key, object? value, NpgsqlDbType type) => Cmd.Parameters.Add(new(key, type) { Value = value ?? DBNull.Value });
+	public void AddParam(string key, object? value, NpgsqlDbType type) => Cmd.Parameters.Add(new(key, type) { Value = ParamValue(value) });
 	/// <summary>Pridėti standartinį parametrą</summary><typeparam name="T">Parametro tipas</typeparam><param name="key"></param><param name="value"></param>
 	public void AddParam<T>(string key, T? value) {
 		if (value is null) Cmd.Parameters.Add(new NpgsqlParameter(key, DBNull.Value));
+		else if (SetToArray(value) is Array arr) Cmd.Parameters.Add(new NpgsqlParameter(key, arr));
 		else Cmd.Parameters.Add(new NpgsqlParameter<T>(key, value));
+	}
+
+	/// <summary>Parametro reikšmė Npgsql tvarkyklei: null – DBNull, aibė (HashSet, SortedSet ir kt.) – masyvas</summary>
+	/// <param name="value">Reikšmė</param><returns>Reikšmė, kurią priima Npgsql</returns>
+	public static object ParamValue(object? value) => value is null ? DBNull.Value : SetToArray(value) ?? value;
+
+	/// <summary>Aibę (ISet&lt;T&gt;, IReadOnlySet&lt;T&gt;) paversti T[] masyvu, nes Npgsql priima tik masyvus ir sąrašus</summary>
+	/// <param name="value">Reikšmė</param><returns>Masyvas arba null, jei reikšmė ne aibė</returns>
+	private static Array? SetToArray(object value) {
+		if (value is string or Array or IList or IDictionary || value is not IEnumerable lst) return null;
+		var set = value.GetType().GetInterfaces().FirstOrDefault(i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(ISet<>) || i.GetGenericTypeDefinition() == typeof(IReadOnlySet<>)));
+		if (set is null) return null;
+		var itm = lst.Cast<object?>().ToList();
+		var arr = Array.CreateInstance(set.GetGenericArguments()[0], itm.Count);
+		for (int i = 0; i < itm.Count; i++) arr.SetValue(itm[i], i);
+		return arr;
 	}
 
 

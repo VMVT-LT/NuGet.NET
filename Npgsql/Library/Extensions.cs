@@ -18,6 +18,9 @@ public static class Extensions {
 	/// <summary>Gauti skaitinę reikšmę</summary>
 	/// <param name="rdr"></param><param name="id"></param><returns></returns>
 	public static long? GetLongN(this NpgsqlDataReader rdr, int id) => !rdr.IsDBNull(id) ? rdr.GetInt64(id) : null;
+	/// <summary>Gauti dešimtainę reikšmę</summary>
+	/// <param name="rdr"></param><param name="id"></param><returns></returns>
+	public static decimal? GetDecimalN(this NpgsqlDataReader rdr, int id) => !rdr.IsDBNull(id) ? rdr.GetDecimal(id) : null;
 	/// <summary>Gauti datos reikšmę</summary>
 	/// <param name="rdr"></param><param name="id"></param><returns></returns>
 	public static DateOnly GetDateOnly(this NpgsqlDataReader rdr, int id) => DateOnly.FromDateTime(rdr.GetDateTime(id));

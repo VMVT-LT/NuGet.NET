@@ -180,7 +180,7 @@ public class DBPaging<T>(string table, DB? db = null) where T : new() {
 		(string qry, Dictionary<string, object?> param, _) = await Prep();
 		using var conn = await Db.Source.OpenConnectionAsync();
 		await using (var cmd = new NpgsqlCommand($"CREATE TEMP TABLE export_data AS ({qry})", conn)) {
-			foreach (var p in param) cmd.Parameters.Add(new(p.Key, p.Value ?? DBNull.Value));
+			foreach (var p in param) cmd.Parameters.Add(new(p.Key, DBRead.ParamValue(p.Value)));
 			await cmd.ExecuteNonQueryAsync();
 		}
 
