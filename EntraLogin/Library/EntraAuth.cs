@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -210,7 +211,7 @@ public class EntraAuth {
 		try {
 			try {
 				var ip = LockIP(ctx);
-				var form = ctx.Request.Form.GetAuthForm();
+				var form = (await ReadForm(ctx, ct)).GetAuthForm();
 				AuthRequest? auth;
 
 				if (form.Ldap) {
@@ -277,6 +278,19 @@ public class EntraAuth {
 		}
 		catch (EntraException ex) { HandleError(ctx, ex); }
 	}
+
+	/// <summary>Prisijungimo forma, ne didesnė nei Auth.MaxForm</summary>
+	private async Task<IFormCollection> ReadForm(HttpContext ctx, CancellationToken ct) {
+		var max = Config.Auth.MaxForm;
+		if (max > 0) {
+			if (ctx.Request.ContentLength > max) throw FormTooLarge();
+			if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = max;
+		}
+		try { return await ctx.Request.ReadFormAsync(ct); }
+		catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge) { throw FormTooLarge(); }
+	}
+
+	private static EntraException FormTooLarge() => new(274, "GetAuthForm", "Per didelė prisijungimo užklausa", null);
 
 	/// <summary>Atsijungti nuo sistemos</summary>
 	/// <param name="ctx"></param>
@@ -617,7 +631,7 @@ public class EntraAuth {
 			Path = Config.Endpoints.Base,
 			HttpOnly = true,
 			Secure = true,
-			SameSite = Config.Debug ? SameSiteMode.None : SameSiteMode.Strict
+			SameSite = Config.Session.SameSite
 		});
 
 		if (Config.SessionHandler is not null) {
@@ -709,7 +723,7 @@ public class EntraAuth {
 		try {
 			ctx.Items["User"] = SessionList[sess.SSID] = sess;
 			ctx.Response.Cookies.Append(Config.Session.CookieName, sess.SSID, new CookieOptions() {
-				SameSite = Config.Debug ? SameSiteMode.None : SameSiteMode.Strict,
+				SameSite = Config.Session.SameSite,
 				HttpOnly = true,
 				Secure = true,
 				Path = Config.Endpoints.Base,

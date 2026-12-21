@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Vmvt.EntraLogin.Models;
 
 /// <summary>EntraID prisijungimo konfiguracija</summary>
@@ -52,6 +54,8 @@ public class EntraCfgSession {
 	public bool StrictUA { get; set; } = true;
 	/// <summary>Tikrinti ar nepasikeitė sesijai skirtas IP</summary>
 	public bool StrictIP { get; set; } = false;
+	/// <summary>Sesijos slapuko SameSite (None - siunčiamas ir iš kitų svetainių)</summary>
+	public SameSiteMode SameSite { get; set; } = SameSiteMode.Strict;
 }
 
 /// <summary>Autorizacijos parametrai (OAuth2)</summary>
@@ -72,6 +76,8 @@ public class EntraCfgAuth {
 	public string Scope { get; set; } = "User.Read User.Read.All";
 	/// <summary>Autorizacijos atsako laukimas sekundėmis</summary>
 	public int Timeout { get; set; } = 300;
+	/// <summary>Didžiausias prisijungimo formos dydis baitais (0 - neribojama)</summary>
+	public int MaxForm { get; set; } = 16384;
 	/// <summary>Leidžiami Tenant GUID sąrašas naudojant „common“ / „organizations“</summary>
 	public List<string>? AllowedTenants { get; set; }
 	/// <summary>Leisti bet kurio tenanto prisijungimą naudojant „common“ / „organizations“</summary>

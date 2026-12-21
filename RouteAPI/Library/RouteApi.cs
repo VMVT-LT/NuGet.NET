@@ -106,12 +106,7 @@ public class RouteApi {
 		if (AllowCors?.Count > 0) {
 			builder.Services.AddCors(options => {
 				options.AddPolicy("AllowFrom", policy => {
-					policy.SetIsOriginAllowed(origin => {
-						if (string.IsNullOrEmpty(origin)) return false;
-						foreach (var i in AllowCors)
-							if (origin.StartsWith(i, StringComparison.OrdinalIgnoreCase)) return true;
-						return false;
-					}).AllowCredentials().AllowAnyHeader().AllowAnyMethod();
+					policy.WithOrigins([.. AllowCors]).AllowCredentials().AllowAnyHeader().AllowAnyMethod();
 				});
 			});
 		}

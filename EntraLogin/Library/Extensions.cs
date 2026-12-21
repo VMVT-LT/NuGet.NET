@@ -78,7 +78,7 @@ public static class Extensions {
 		form.TryGetValue("user", out var user); form.TryGetValue("pass", out var pass);
 		var dt = new AuthForm() { State = state, Code = cd, User = user, Pass = pass, Request = Guid.TryParse(state, out var rq) ? rq : null };
 		if (string.IsNullOrEmpty(dt.State))
-			throw new EntraException(271, "GetAuthForm", "Neteisingai suformuotas atsakymas", form.ToDictionary(x => x.Key, x => x.Value.FirstOrDefault()));
+			throw new EntraException(271, "GetAuthForm", "Neteisingai suformuotas atsakymas", FieldLengths(form));
 
 		if (string.IsNullOrEmpty(dt.Code)) {
 			if (form.TryGetValue("error", out var error)) { // OAuth2 klaidų valdymas
@@ -105,13 +105,20 @@ public static class Extensions {
 			}
 
 			else if (string.IsNullOrEmpty(dt.User) || string.IsNullOrEmpty(dt.Pass))
-				throw new EntraException(272, "GetAuthForm", "Nenurodytos prisijungimo detalės", form.ToDictionary(x => x.Key, x => x.Value.FirstOrDefault()));
+				throw new EntraException(272, "GetAuthForm", "Nenurodytos prisijungimo detalės", FieldLengths(form));
 			else dt.Ldap = true;
 		}
 		else if (dt.Request is null)
-			throw new EntraException(273, "GetAuthForm", "Neteisinga prisijungimo užklausa", form.ToDictionary(x => x.Key, x => x.Value.FirstOrDefault()));
+			throw new EntraException(273, "GetAuthForm", "Neteisinga prisijungimo užklausa", FieldLengths(form));
 
 		return dt;
+	}
+
+	/// <summary>Formos laukų pavadinimai ir ilgiai klaidai, be reikšmių</summary>
+	private static Dictionary<string, int> FieldLengths(IFormCollection form) {
+		var ret = new Dictionary<string, int>();
+		foreach (var i in form.Take(20)) ret.TryAdd(i.Key.Length > 50 ? i.Key[..50] : i.Key, i.Value.Sum(v => v?.Length ?? 0));
+		return ret;
 	}
 
 	private const string RndChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

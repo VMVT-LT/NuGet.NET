@@ -12,8 +12,8 @@ cfg.SessionHandler = Auth.SessionHandler;
 cfg.RestoreHandler = Auth.RestoreHandler;
 cfg.ErrorHandler = Auth.ErrorHandler;
 
-// Išjungiama "SameSite" slapuko apsauga
-cfg.Debug = true;
+// Sesijos slapukas siunčiamas ir iš kitų svetainių (numatyta - Strict)
+cfg.Session.SameSite = SameSiteMode.None;
 
 // Pridedamas EntraAuth servias ir tiesioginis sesijos perdavimas
 builder.Services.AddEntraService(cfg);
