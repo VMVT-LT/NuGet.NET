@@ -36,12 +36,13 @@ public static partial class Extensions {
 
 
 #if DEBUG //Disable Swagger
-					m.Produces(k.Status, k.Response)
-					.WithOpenApi(o => {
-						o.Summary = k.Summary; o.Description = k.Description; o.OperationId = k.Code;
-						o.Tags = [new() { Name = j.Name }]; o.Deprecated = k.Deprecated ?? false;
-						if (k.Params is not null) foreach (var i in k.Params) o.Parameters.Add(i.GetParam()); return o;
-					}).WithMetadata(new EndpointGroupNameAttribute($"{i.Path}"));
+					// .NET 10: Produces(200, null) dokumentuoja Void vietoje funkcijos grąžinamo tipo
+					if (k.Response is not null || k.Status != 200) m.Produces(k.Status, k.Response);
+
+					// Route metaduomenis (Code, Deprecated, Params) Swagger operacijai pritaiko RouteOperationFilter
+					m.WithTags(j.Name).WithGroupName($"{i.Path}").WithMetadata(k);
+					if (!string.IsNullOrEmpty(k.Summary)) m.WithSummary(k.Summary);
+					if (!string.IsNullOrEmpty(k.Description)) m.WithDescription(k.Description);
 
 					if (k.ByteStream ?? false) m.Accepts<byte[]>("application/octet-stream");
 					if (k.Errors?.Count > 0) { m.Errors([.. k.Errors]); }
@@ -68,6 +69,7 @@ public static partial class Extensions {
 				c.SwaggerDoc($"{i.Path}", new() { Title = i.Name, Version = i.Version, Description = i.Description });
 			foreach (var i in Directory.GetFiles(AppContext.BaseDirectory, "*.xml"))
 				c.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, i));
+			c.OperationFilter<RouteOperationFilter>();
 		});
 #endif
 		return services;

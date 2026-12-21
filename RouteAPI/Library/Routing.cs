@@ -2,8 +2,8 @@
 using Microsoft.AspNetCore.Http;
 
 #if DEBUG
-using Microsoft.OpenApi.Models;
-using Microsoft.OpenApi.Any;
+using System.Text.Json.Nodes;
+using Microsoft.OpenApi;
 #endif
 
 namespace Vmvt.RouteAPI;
@@ -145,14 +145,19 @@ public class RouteParam(string name) {
 	/// <returns></returns>
 	public OpenApiParameter GetParam() => new() {
 		Name = Name,
-		In = (ParameterLocation)Location,
+		In = Location switch {
+			RouteParamLoc.Header => ParameterLocation.Header,
+			RouteParamLoc.Path => ParameterLocation.Path,
+			RouteParamLoc.Cookie => ParameterLocation.Cookie,
+			_ => ParameterLocation.Query
+		},
 		Description = Description,
 		Required = Required,
 		Deprecated = Deprecated,
 		Schema = new OpenApiSchema() {
-			Type = Type.ToString().ToLower(),
+			Type = (JsonSchemaType)Type, // RouteParamType reikšmės sutampa su JsonSchemaType
 			Format = string.IsNullOrEmpty(Format) ? null : Format,
-			Default = string.IsNullOrEmpty(Default) ? null : new OpenApiString(Default)
+			Default = string.IsNullOrEmpty(Default) ? null : JsonValue.Create(Default)
 		}
 	};
 #endif

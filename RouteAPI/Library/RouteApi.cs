@@ -94,7 +94,7 @@ public class RouteApi {
 #endif
 		builder.Services.Configure<ForwardedHeadersOptions>(options => {
 			options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-			foreach (var i in knownNet) options.KnownNetworks.Add(IPNetwork.Parse(i));
+			foreach (var i in knownNet) options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(i));
 		});
 
 		builder.Services.AddSwagger(Endpoints);
