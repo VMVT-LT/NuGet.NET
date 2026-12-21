@@ -390,3 +390,4 @@ dist-ssr
 *.sw?
 
 .env
+.claude
