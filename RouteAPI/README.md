@@ -140,7 +140,9 @@ await ctx.Response.Ok("Išsaugota"); // DefaultResponse su kodu 200
 - `AllowCors` – leidžiami šaltiniai (su `AllowCredentials`, visomis antraštėmis ir metodais).
 - `JsonOpts` – savi JSON nustatymai vietoje numatytųjų.
 
-Numatytieji JSON nustatymai: *camelCase*, `null` laukai praleidžiami, raidžių dydis nesvarbus, `enum` – tekstu, `DateTime` – `yyyy-MM-ddTHH:mm:ssZ` (laikas į UTC nekonvertuojamas, todėl naudokite UTC reikšmes), `DateOnly` – `yyyy-MM-dd`, `(int, string)` – `[kodas, "tekstas"]`.
+Numatytieji JSON nustatymai: *camelCase*, `null` laukai praleidžiami, raidžių dydis nesvarbus, `enum` – tekstu, `DateTime` – `yyyy-MM-ddTHH:mm:ssZ` (rašant laikas į UTC nekonvertuojamas, todėl naudokite UTC reikšmes), `DateOnly` – `yyyy-MM-dd`, `(int, string)` – `[kodas, "tekstas"]`.
+
+`DateTime` skaitymas: laikas su zona (`Z` arba poslinkiu, pvz. `+02:00`) paverčiamas UTC (`DateTimeKind.Utc`), be zonos lieka toks, koks nurodytas (`DateTimeKind.Unspecified`). Neteisinga `DateTime` ar `DateOnly` reikšmė, taip pat tuščias tekstas, yra JSON klaida (`JsonException`), kaip ir kitas neteisingas JSON. `DateOnly` reikšmėje laikas be zonos atmetamas (`2026-12-22T10:00:00` → `2026-12-22`), o laikas su zona (`Z` arba poslinkiu) yra klaida.
 
 ## Konfigūracija
 

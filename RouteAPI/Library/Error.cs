@@ -50,14 +50,15 @@ public static class ErrorExtensions {
 
 	/// <summary>Autorizacijos klaida</summary>
 	public static async Task<ErrorResponse> E401(this HttpResponse rsp) => await rsp.Error(Er401);
-	private static ErrorResponse Er401 { get; } = new() { Code = 401, Status = "Unauthorized", Message = "Reikalinga vartotojo autorizacija" };
+	// Kiekvienam atsakymui naujas objektas: savas Ref ir jokios bendros būsenos tarp užklausų
+	private static ErrorResponse Er401 => new() { Code = 401, Status = "Unauthorized", Message = "Reikalinga vartotojo autorizacija" };
 
 	/// <summary>Prieigos klaida</summary>
 	public static async Task<ErrorResponse> E403(this HttpResponse rsp) => await rsp.Error(Er403);
-	private static ErrorResponse Er403 { get; } = new() { Code = 403, Status = "Forbidden", Message = "Jūs neturite prieigos prie šio resourso" };
+	private static ErrorResponse Er403 => new() { Code = 403, Status = "Forbidden", Message = "Jūs neturite prieigos prie šio resourso" };
 
 	/// <summary>Nerasto resurso klaida</summary>
 	public static async Task<ErrorResponse> E404(this HttpResponse rsp) => await rsp.Error(Er404);
-	private static ErrorResponse Er404 { get; } = new() { Code = 404, Status = "Not Found", Message = "Resursas kurio ieškote neegzistuoja" };
+	private static ErrorResponse Er404 => new() { Code = 404, Status = "Not Found", Message = "Resursas kurio ieškote neegzistuoja" };
 
 }

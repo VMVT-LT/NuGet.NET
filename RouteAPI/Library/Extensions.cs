@@ -79,7 +79,7 @@ public static partial class Extensions {
 					var pathBase = doc.Servers?.FirstOrDefault()?.Url is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsolutePath.TrimEnd('/') : "";
 					doc.Servers = pathBase.Length > 0 ? [new() { Url = pathBase }] : null;
 					// Grupės rikiuojamos pagal abėcėlę: šia tvarka jas rodo Swagger UI
-					if (doc.Tags is not null) doc.Tags = new SortedSet<OpenApiTag>(doc.Tags, Comparer<OpenApiTag>.Create((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture)));
+					if (doc.Tags is not null) doc.Tags = new SortedSet<OpenApiTag>(doc.Tags, Comparer<OpenApiTag>.Create((a, b) => TagOrder.Compare(a.Name, b.Name) is var c && c != 0 ? c : string.CompareOrdinal(a.Name, b.Name)));
 					RouteSchemaTransformer.NullLast(doc);
 					return Task.CompletedTask;
 				});
@@ -97,6 +97,13 @@ public static partial class Extensions {
 #if DEBUG //Disable Swagger
 	/// <summary>OpenAPI dokumento pavadinimas (Microsoft.AspNetCore.OpenApi pavadinimus laiko mažosiomis raidėmis)</summary>
 	private static string DocName(RouteDefinition route) => $"{route.Path}".ToLowerInvariant();
+
+	/// <summary>Grupių tvarka – lietuvių abėcėlė, nepriklausomai nuo serverio kultūros; be ICU (InvariantGlobalization) – pagal simbolių kodus</summary>
+	private static readonly StringComparer TagOrder = LtOrder();
+	private static StringComparer LtOrder() {
+		try { return StringComparer.Create(CultureInfo.GetCultureInfo("lt-LT"), false); }
+		catch (CultureNotFoundException) { return StringComparer.Ordinal; }
+	}
 #endif
 
 	/// <summary></summary><param name="app"></param><param name="route"></param><returns></returns>
@@ -281,16 +288,22 @@ public static partial class Extensions {
 
 /// <summary>Datos formatavimas</summary>
 public class CustomDateTimeConverter : JsonConverter<DateTime> {
-	/// <summary></summary><param name="reader"></param><param name="typeToConvert"></param><param name="options"></param><returns></returns>
-	public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => DateTime.TryParse(reader.GetString(), out var dt) ? dt : default;
+	/// <summary>Laikas su zona (Z arba poslinkiu) skaitomas kaip UTC, be zonos – toks, koks nurodytas. Neteisinga data – JsonException (ne 0001-01-01)</summary>
+	/// <param name="reader"></param><param name="typeToConvert"></param><param name="options"></param><returns></returns>
+	public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+		// JsonException be teksto: System.Text.Json pats suformuoja pranešimą su lauko keliu
+		DateTime.TryParse(reader.GetString(), null, DateTimeStyles.AdjustToUniversal, out var dt) ? dt : throw new JsonException();
 	/// <summary></summary><param name="writer"></param><param name="value"></param><param name="options"></param>
 	public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString("yyyy-MM-ddTHH:mm:ssZ"));
 }
 
 /// <summary>Datos formatavimas</summary>
 public class CustomDateOnlyConverter : JsonConverter<DateOnly> {
-	/// <summary></summary><param name="reader"></param><param name="typeToConvert"></param><param name="options"></param><returns></returns>
-	public override DateOnly Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => DateOnly.TryParse(reader.GetString(), out var dt) ? dt : default;
+	/// <summary>Neteisinga data – JsonException (ne 0001-01-01)</summary>
+	/// <param name="reader"></param><param name="typeToConvert"></param><param name="options"></param><returns></returns>
+	public override DateOnly Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+		// JsonException be teksto: System.Text.Json pats suformuoja pranešimą su lauko keliu
+		DateOnly.TryParse(reader.GetString(), out var dt) ? dt : throw new JsonException();
 	/// <summary></summary><param name="writer"></param><param name="value"></param><param name="options"></param>
 	public override void Write(Utf8JsonWriter writer, DateOnly value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString("yyyy-MM-dd"));
 }
