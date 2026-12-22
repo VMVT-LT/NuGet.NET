@@ -648,8 +648,20 @@ public class EntraAuth {
 		return SetNoSession(ctx);
 	}
 
-	private string ValidReturn(string? ret, string? _default = null) =>
-		IsLocalPath(ret) ? ret! : (_default ?? Config.Endpoints.Return);
+	private string ValidReturn(string? ret, string? _default = null) {
+		if (IsLocalPath(ret)) return ret!;
+		if (Config.Endpoints.AllowLocalhost && LoopbackUrl(ret) is string url) return url;
+		return _default ?? Config.Endpoints.Return;
+	}
+
+	private static string? LoopbackUrl(string? url) {
+		if (string.IsNullOrEmpty(url)) return null;
+		foreach (var ch in url) { if (char.IsControl(ch)) return null; }
+		if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+		if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
+		if (!uri.IsLoopback || uri.UserInfo.Length > 0) return null;
+		return uri.AbsoluteUri;
+	}
 
 	private static bool IsLocalPath(string? url) {
 		if (string.IsNullOrEmpty(url)) return false;

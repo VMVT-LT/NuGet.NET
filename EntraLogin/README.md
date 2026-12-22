@@ -68,6 +68,7 @@ Pagrindiniai nustatymai (visi aprašyti `EntraCfg` klasėje):
 | `Endpoints.Error` | `/klaida?err=` | Klaidos puslapis; prie adreso prirašomas klaidos `Ref` (GUID) |
 | `Endpoints.PostLogout` | `/auth/login?p=select` | Kur nukreipti po atsijungimo |
 | `Endpoints.Base` | `/` | Slapukų kelias (`Path`) |
+| `Endpoints.AllowLocalhost` | `false` | Leisti grįžimo adresą `r` į `localhost` (pvz. UI kūrimui su testiniu API) |
 | `Session.Expire` | `1800` | Sesijos trukmė sekundėmis |
 | `Session.Extend` | `300` | Po kiek sekundžių sesija pratęsiama, išduodant naują raktą |
 | `Session.Keep` | `86400` | Slapuko galiojimas sekundėmis; kol slapukas yra, Entra ID neprašo iš naujo pasirinkti paskyros |
@@ -103,7 +104,7 @@ app.MapGet("/auth/error/{guid}", (EntraAuth entra, Guid guid) => entra.GetError(
 app.Run();
 ```
 
-Grįžimo adresas `r` priimamas tik kaip vietinis kelias (pvz. `/admin`), kitu atveju naudojamas `Endpoints.Return`. `GetError` klaidą grąžina vieną kartą; klaidos saugomos `Session.CleanErrors` (600) sekundžių.
+Grįžimo adresas `r` priimamas tik kaip vietinis kelias (pvz. `/admin`), kitu atveju naudojamas `Endpoints.Return`. Su `Endpoints.AllowLocalhost: true` priimamas ir pilnas `http`/`https` adresas į `localhost`, `127.0.0.1` ar `[::1]` (bet kuris prievadas, pvz. `http://localhost:5173/gvts`); kad kitos svetainės užklausose būtų siunčiamas ir sesijos slapukas, reikia `Session.SameSite: "None"`. `GetError` klaidą grąžina vieną kartą; klaidos saugomos `Session.CleanErrors` (600) sekundžių.
 
 ### Prieigos tikrinimas
 

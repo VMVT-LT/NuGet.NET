@@ -114,6 +114,8 @@ public class EntraCfgEndpoints {
 	public string Error { get; set; } = "/klaida?err=";
 	/// <summary>Nukreipimas po atsijungimo</summary>
 	public string PostLogout { get; set; } = "/auth/login?p=select";
+	/// <summary>Leisti grįžimo adresą (r) į localhost (http/https, bet kuris prievadas), pvz. UI kūrimui su testiniu API</summary>
+	public bool AllowLocalhost { get; set; }
 	/// <summary>Ldap prisijungimo UI</summary>
 	public string? LdapForm { get; set; }
 	/// <summary>Ldap prisijungimo adresas</summary>
