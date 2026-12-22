@@ -17,10 +17,10 @@ Testinėje aplinkoje (`Debug`) naudojamas paketas su Swagger, gamybinėje (`Rele
 
 ```xml
 <ItemGroup Condition="'$(Configuration)'=='Debug'">
-	<PackageReference Include="Vmvt.RouteAPI.Swagger" Version="0.2.0" />
+	<PackageReference Include="Vmvt.RouteAPI.Swagger" Version="0.2.1" />
 </ItemGroup>
 <ItemGroup Condition="'$(Configuration)'=='Release'">
-	<PackageReference Include="Vmvt.RouteAPI" Version="0.2.0" />
+	<PackageReference Include="Vmvt.RouteAPI" Version="0.2.1" />
 </ItemGroup>
 ```
 
