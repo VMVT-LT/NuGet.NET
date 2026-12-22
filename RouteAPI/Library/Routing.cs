@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 
 #if DEBUG
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 #endif
@@ -152,12 +153,19 @@ public class RouteParam(string name) {
 			_ => ParameterLocation.Query
 		},
 		Description = Description,
-		Required = Required,
+		Required = Required || Location == RouteParamLoc.Path, // OpenAPI: kelio parametras visada privalomas
 		Deprecated = Deprecated,
 		Schema = new OpenApiSchema() {
 			Type = (JsonSchemaType)Type, // RouteParamType reikšmės sutampa su JsonSchemaType
 			Format = string.IsNullOrEmpty(Format) ? null : Format,
-			Default = string.IsNullOrEmpty(Default) ? null : JsonValue.Create(Default)
+			Items = Type == RouteParamType.Array ? new OpenApiSchema() { Type = JsonSchemaType.String } : null, // OpenAPI: masyvui būtinas elementų tipas
+			// Reikšmė rašoma parametro tipu ("1" -> 1); tipui netinkanti reikšmė lieka tekstu
+			Default = string.IsNullOrEmpty(Default) ? null : Type switch {
+				RouteParamType.Boolean when bool.TryParse(Default, out var b) => JsonValue.Create(b),
+				RouteParamType.Integer when long.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) => JsonValue.Create(l),
+				RouteParamType.Number when decimal.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => JsonValue.Create(d),
+				_ => JsonValue.Create(Default)
+			}
 		}
 	};
 #endif

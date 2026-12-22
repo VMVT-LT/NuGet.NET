@@ -9,7 +9,7 @@ ASP.NET Core Minimal API (.NET 10) maršrutų aprašymas objektais: iš `RouteDe
 | `Vmvt.RouteAPI.Swagger` | Taip (`/swagger`) | Kūrimas ir testavimas |
 | `Vmvt.RouteAPI` | Ne | Gamybinė aplinka |
 
-Abiejų paketų API vienodas; Swagger kodas ir Swashbuckle priklausomybė yra tik `Vmvt.RouteAPI.Swagger` pakete.
+Abiejų paketų API vienodas; OpenAPI kodas ir jo priklausomybės (`Microsoft.AspNetCore.OpenApi` dokumentams, `Swashbuckle.AspNetCore.SwaggerUI` sąsajai) yra tik `Vmvt.RouteAPI.Swagger` pakete.
 
 ### 🛠️ Instrukcija (*.csproj)
 
@@ -93,6 +93,13 @@ public static class UserRoutes {
 
 `Summary`, `Description`, `Code`, `Response`, `Status`, `Errors`, `Params`, `Deprecated` ir `ByteStream` naudojami tik Swagger dokumentacijai (`Vmvt.RouteAPI.Swagger` pakete). Parametrų reikšmės skaitomos apdorojimo funkcijoje, pvz. `ctx.ParamInt("id")`.
 
+`Params` dokumente:
+
+- kelio parametras (`RouteParamLoc.Path`) visada privalomas;
+- `Default` rašoma parametro tipu (`"1"` → `1`); tipui netinkanti reikšmė lieka tekstu;
+- `RouteParamType.Array` elementai aprašomi kaip tekstas;
+- jei apdorojimo funkcija pati turi parametrą tuo pačiu vardu (raidžių dydis nesvarbus) ir vieta, `Params` aprašymas jį pakeičia, o ne dubliuoja. Iš funkcijos parametro paveldimas vardo užrašymas, XML komentaro aprašymas (jei `Description` nenurodytas) ir privalomumas.
+
 ### Maršrutai iš modulių
 
 ```csharp
@@ -104,7 +111,9 @@ Programos kataloge įkeliami `{vardų sritis}.*.dll` failai. Maršrutai surenkam
 
 ### Swagger
 
-`Vmvt.RouteAPI.Swagger` pakete Swagger UI pasiekiamas adresu `/swagger`. Kiekviena `RouteDefinition` yra atskiras dokumentas `/swagger/{Tag}_{Version}/swagger.json`. XML komentarai įtraukiami iš visų programos katalogo `*.xml` failų, todėl projekte įjunkite `<GenerateDocumentationFile>true</GenerateDocumentationFile>`.
+`Vmvt.RouteAPI.Swagger` pakete dokumentus generuoja `Microsoft.AspNetCore.OpenApi` (OpenAPI 3.1), o Swagger UI pasiekiamas adresu `/swagger`. Kiekviena `RouteDefinition` yra atskiras dokumentas `/swagger/{Tag}_{Version}/swagger.json`. XML komentarai (`summary`, `remarks`, `param`, `response`, `example`) įtraukiami iš visų programos katalogo `*.xml` failų, todėl projekte įjunkite `<GenerateDocumentationFile>true</GenerateDocumentationFile>`.
+
+Maršrutų apibrėžtys turi būti sąraše prieš kviečiant `Build()` (arba `AddSwagger`, jei jis kviečiamas tiesiogiai): vėliau pridėtoms apibrėžtims dokumentas nesukuriamas.
 
 ## Klaidos ir atsakymai
 

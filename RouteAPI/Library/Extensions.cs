@@ -2,6 +2,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+#if DEBUG
+using Microsoft.OpenApi;
+#endif
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
@@ -18,12 +21,11 @@ public static partial class Extensions {
 	/// <summary></summary><param name="app"></param><param name="routes"></param>
 	public static void UseRouteEndpoints(this WebApplication app, List<RouteDefinition> routes) {
 #if DEBUG //Disable Swagger
-		app.UseSwagger();
+		// OpenAPI dokumentai: /swagger/{Tag}_{Version}/swagger.json (pavadinimo raidžių dydis nesvarbus)
+		app.MapOpenApi("/swagger/{documentName}/swagger.json");
 		app.UseSwaggerUI(c => {
-			foreach (var i in routes) {
-				c.SwaggerEndpoint($"/swagger/{i.Path}/swagger.json", i.Name + " " + i.Version);
-				c.InjectStylesheet("/swagger-custom.css");
-			}
+			foreach (var i in routes.DistinctBy(DocName)) c.SwaggerEndpoint($"/swagger/{i.Path}/swagger.json", i.Name + " " + i.Version);
+			c.InjectStylesheet("/swagger-custom.css");
 		});
 #endif
 
@@ -39,7 +41,7 @@ public static partial class Extensions {
 					// .NET 10: Produces(200, null) dokumentuoja Void vietoje funkcijos grąžinamo tipo
 					if (k.Response is not null || k.Status != 200) m.Produces(k.Status, k.Response);
 
-					// Route metaduomenis (Code, Deprecated, Params) Swagger operacijai pritaiko RouteOperationFilter
+					// Route metaduomenis (Code, Deprecated, Params) OpenAPI operacijai pritaiko RouteOperationTransformer
 					m.WithTags(j.Name).WithGroupName($"{i.Path}").WithMetadata(k);
 					if (!string.IsNullOrEmpty(k.Summary)) m.WithSummary(k.Summary);
 					if (!string.IsNullOrEmpty(k.Description)) m.WithDescription(k.Description);
@@ -53,8 +55,9 @@ public static partial class Extensions {
 		}
 
 #if DEBUG //Disable Swagger
-		app.MapGet("swagger-custom.css", () => ".model-container { margin: 5px 10px !important; }\r\n.model-box { padding: 5px 10px !important; }\r\n.swagger-ui .info { margin:20px 10px !important; }\r\n" +
-			".swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > table.responses-table,\r\n.swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > div > h4 { display: none; }\r\n")
+		// text/css: naršyklė nepritaiko stilių failo, jei atsakymo tipas text/plain
+		app.MapGet("swagger-custom.css", () => Results.Text(".model-container { margin: 5px 10px !important; }\r\n.model-box { padding: 5px 10px !important; }\r\n.swagger-ui .info { margin:20px 10px !important; }\r\n" +
+			".swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > table.responses-table,\r\n.swagger-ui .opblock-body:has(.try-out__btn.cancel) .responses-inner > div > h4 { display: none; }\r\n", "text/css"))
 			.ExcludeFromDescription();
 #endif
 	}
@@ -63,17 +66,38 @@ public static partial class Extensions {
 	public static IServiceCollection AddSwagger(this IServiceCollection services, List<RouteDefinition> routes) {
 
 #if DEBUG //Disable Swagger
-		services.AddEndpointsApiExplorer();
-		services.AddSwaggerGen(c => {
-			foreach (var i in routes)
-				c.SwaggerDoc($"{i.Path}", new() { Title = i.Name, Version = i.Version, Description = i.Description });
-			foreach (var i in Directory.GetFiles(AppContext.BaseDirectory, "*.xml"))
-				c.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, i));
-			c.OperationFilter<RouteOperationFilter>();
-		});
+		// Apibrėžtys su tuo pačiu Path sudaro vieną dokumentą (pavadinimas ir aprašymas – pirmosios)
+		foreach (var i in routes.DistinctBy(DocName)) {
+			var schema = new RouteSchemaTransformer();
+			services.AddOpenApi(DocName(i), o => {
+				// Dokumento pavadinimas laikomas mažosiomis raidėmis, o endpoint'o grupės pavadinimas lieka toks, koks yra Path
+				o.ShouldInclude = d => d.GroupName is null || string.Equals(d.GroupName, i.Path, StringComparison.OrdinalIgnoreCase);
+				o.CreateSchemaReferenceId = schema.SchemaId;
+				o.AddDocumentTransformer((doc, ctx, ct) => {
+					doc.Info = new() { Title = i.Name, Version = i.Version, Description = i.Description };
+					// "servers" paliekamas tik su PathBase (be schemos ir serverio vardo): Swagger UI kviečia adresą, iš kurio atidarytas, todėl veikia ir už reverse proxy
+					var pathBase = doc.Servers?.FirstOrDefault()?.Url is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsolutePath.TrimEnd('/') : "";
+					doc.Servers = pathBase.Length > 0 ? [new() { Url = pathBase }] : null;
+					// Grupės rikiuojamos pagal abėcėlę: šia tvarka jas rodo Swagger UI
+					if (doc.Tags is not null) doc.Tags = new SortedSet<OpenApiTag>(doc.Tags, Comparer<OpenApiTag>.Create((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture)));
+					RouteSchemaTransformer.NullLast(doc);
+					return Task.CompletedTask;
+				});
+				// Eilės tvarka svarbi: XML komentarai taikomi po schemų pataisų (pavyzdžiams reikia tipo) ir prieš Route nustatymus
+				o.AddSchemaTransformer(schema);
+				o.AddSchemaTransformer(new XmlSchemaTransformer());
+				o.AddOperationTransformer(new XmlOperationTransformer());
+				o.AddOperationTransformer(new RouteOperationTransformer());
+			});
+		}
 #endif
 		return services;
 	}
+
+#if DEBUG //Disable Swagger
+	/// <summary>OpenAPI dokumento pavadinimas (Microsoft.AspNetCore.OpenApi pavadinimus laiko mažosiomis raidėmis)</summary>
+	private static string DocName(RouteDefinition route) => $"{route.Path}".ToLowerInvariant();
+#endif
 
 	/// <summary></summary><param name="app"></param><param name="route"></param><returns></returns>
 	public static RouteHandlerBuilder Attach(this WebApplication app, Route route) => (route.Method switch {
